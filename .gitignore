@@ -1,0 +1,35 @@
+# Nextflow + nf-core outputs
+work/
+results/
+.nf*
+.nextflow*
+trace*
+timeline*
+report*
+
+# Genomics files (never commit these)
+*.fastq.gz
+*.fq.gz
+*.bam
+*.cram
+*.bai
+*.crai
+*.vcf.gz
+*.vcf.gz.tbi
+*.g.vcf.gz
+*.g.vcf.gz.tbi
+
+# Sample sheets (may contain sensitive info)
+samplesheet.csv
+
+# Reference / caches (huge)
+references/
+vep_cache/
+*.fasta
+*.fa
+*.fai
+*.dict
+
+# OS/editor noise
+.DS_Store
+.vscode/
