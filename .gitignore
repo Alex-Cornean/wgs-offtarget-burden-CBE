@@ -1,4 +1,16 @@
-# Nextflow + nf-core outputs
+############################
+# OS / editor noise
+############################
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+
+############################
+# Nextflow / nf-core noise
+############################
 work/
 results/
 .nf*
@@ -6,22 +18,92 @@ results/
 trace*
 timeline*
 report*
+work/
+.nextflow/
+.nextflow.log
+.nf*
+trace*.txt
+timeline*.html
+report*.html
+dag*.html
 
+############################
+# Pipeline outputs (never commit)
+############################
+results*/
+results/
+output/
+out/
+logs/
+
+############################
+# Local scratch / temporary data
+############################
+scratch/
+tmp/
+temp/
+
+############################
 # Genomics files (never commit these)
+############################
+*.fastq
+*.fq
 *.fastq.gz
 *.fq.gz
+
 *.bam
-*.cram
 *.bai
+*.cram
 *.crai
+
+*.sam
+*.sai
+
+*.vcf
 *.vcf.gz
 *.vcf.gz.tbi
+*.bcf
+*.bcf.csi
+*.bcf.gz
+*.bcf.gz.csi
+
 *.g.vcf.gz
 *.g.vcf.gz.tbi
 
+*.bed
+*.bed.gz
+*.bed.gz.tbi
+
+############################
+# Reference genomes / indexes / caches (huge)
+############################
+references/
+igenomes/
+genome/
+**/*.fa
+**/*.fasta
+**/*.fai
+**/*.dict
+**/*.amb
+**/*.ann
+**/*.bwt
+**/*.pac
+**/*.sa
+vep_cache/
+.cache/
+
+############################
 # Sample sheets (may contain sensitive info)
 samplesheet.csv
 smoke.csv
+############################
+
+############################
+# External resources you download (gnomAD, PoN, etc.)
+# Keep the folder but ignore contents.
+############################
+resources/*
+!resources/.gitkeep
 
 # Reference / caches (huge)
 references/
@@ -31,6 +113,13 @@ vep_cache/
 *.fai
 *.dict
 
-# OS/editor noise
-.DS_Store
-.vscode/
+############################
+# Python build / env junk
+############################
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.mypy_cache/
+.pytest_cache/
