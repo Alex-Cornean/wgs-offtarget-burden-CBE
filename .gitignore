@@ -21,6 +21,7 @@ report*
 
 # Sample sheets (may contain sensitive info)
 samplesheet.csv
+smoke.csv
 
 # Reference / caches (huge)
 references/
