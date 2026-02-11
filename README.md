@@ -343,6 +343,7 @@ conda install -n base -c conda-forge mamba
 
 ```bash
 mamba env create -f envs/analysis.yml
+eval "$(mamba shell hook --shell zsh)"
 mamba activate wgs-offtarget
 ```
 
