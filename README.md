@@ -276,6 +276,67 @@ bcftools view -f PASS -v snps -H "$VCF" | wc -l
 bcftools view -f PASS -v indels -H "$VCF" | wc -l
 ```
 
+### Mutect2 deliverables
+- markduplicates.csv / markduplicates_no_table.csv:
+Paths to BAM/CRAM + metrics after duplicate marking. Useful for QC and if you want to resume pipeline steps later. Not your main downstream input.
+
+- recalibrated.csv:
+Paths to recalibrated BAM/CRAM (after BQSR). Also QC/resume-friendly.
+
+- variantcalled.csv: ✅
+This is the money. It lists the variant calling outputs and where they live. This is what you use to locate Mutect2 VCFs without guessing.
+
+--> Inspect variantcalled.csv
+
+Run:
+```bash
+OUTDIR="results_smoke_mutect2"
+column -t -s, "$OUTDIR/csv/variantcalled.csv" | sed -n '1,80p'
+```
+Should print something like this: results_smoke_mutect2/variant_calling/mutect2/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered.vcf.gz
+
+
+### Create an “analysis” layer in your repo (clean separation)
+Add these folders (and commit them):
+```bash
+mkdir -p analysis data_external envs
+touch analysis/.gitkeep data_external/.gitkeep
+```
+
+Concept:
+- results_* = pipeline outputs (NOT tracked by git)
+- analysis/ = derived tables/plots you can track (small)
+- data_external/ = where you store references/resources (gnomAD AF-only, PoN, etc.), also NOT tracked by git
+
+Update .gitignore to exclude the big stuff:
+```bash
+results*/
+work/
+data_external/
+```
+
+### Install the minimum tooling for downstream (local)
+You’ll want one reliable way to parse VCFs and make plots.
+
+Option A: Homebrew tools (simple)
+```bash
+brew install bcftools htslib
+```
+
+Option B: Python-only (portable, good for plotting)
+Make a conda env (envs/analysis.yml) and commit it:
+``` yaml
+name: wgs-offtarget
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.11
+  - pandas
+  - pyyaml
+  - cyvcf2
+  - matplotlib
+```
+
+
 ### Planned downstream outputs (to be implemented in scripts/)
 - Apply publication filters (e.g., DP≥15, ALT depth≥5)
 - Summarize mutation burden per clone vs control

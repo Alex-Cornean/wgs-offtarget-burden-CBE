@@ -12,7 +12,7 @@ Thumbs.db
 # Nextflow / nf-core noise
 ############################
 work/
-results/
+results*/
 .nf*
 .nextflow*
 trace*
@@ -26,6 +26,7 @@ trace*.txt
 timeline*.html
 report*.html
 dag*.html
+data_external/
 
 ############################
 # Pipeline outputs (never commit)
