@@ -456,10 +456,11 @@ if __name__ == "__main__":
 Run it:
 ```bash
 python scripts/mutect2_vcf_to_table.py \
-  --vcf_glob "results_smoke_mutect2/**/filtered*Mutect2*.vcf.gz" \
+  --vcf_glob "results_smoke_mutect2/variant_calling/mutect2/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.vcf.gz" \
   --filters_yml analysis/filters.yml \
   --out analysis/mutect2_variants_filtered.csv
 ```
+Note: replace results_smoke_mutect2/** etc. with correct path.
 
 ## 3. Make the key summary table you actually care about
 Now compute per-pair metrics:
