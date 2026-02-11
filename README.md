@@ -336,6 +336,215 @@ dependencies:
   - matplotlib
 ```
 
+Then:
+```bash
+conda install -n base -c conda-forge mamba
+```
+
+```bash
+mamba env create -f envs/analysis.yml
+mamba activate wgs-offtarget
+```
+
+(Using cyvcf2 avoids depending on bcftools for basic parsing.)
+
+
+## 1. Define your “paper filters” in a config file (don’t hardcode)
+
+Create analysis/filters.yml (commit this):
+``` yaml
+# high-confidence subset (your paper-style thresholds)
+require_filter: "PASS"
+min_dp: 15
+min_alt_depth: 5
+
+# what you care about
+count_substitutions: ["C>T"]
+count_indels: true
+```
+
+## 2. Generate a clean per-variant table from Mutect2 VCFs
+
+Create scripts/mutect2_vcf_to_table.py (commit). This will:
+- read each filtered Mutect2 VCF
+- pull tumor sample FORMAT fields (DP, AD, AF if present)
+- output a TSV/CSV per pair and a combined table
+
+Skeleton you can actually use:
+```python
+#!/usr/bin/env python3
+import argparse, glob, os, yaml
+import pandas as pd
+from cyvcf2 import VCF
+
+def pick_tumor_sample(vcf):
+    # For tumor/normal VCFs, you usually have 2 samples; tumor is often second, but don't assume blindly.
+    # We'll pick the sample with higher median ALT depth on the fly later; for now pick last.
+    return vcf.samples[-1]
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--vcf_glob", required=True, help='e.g. "results_smoke_mutect2/**/filtered*Mutect2*.vcf.gz"')
+    ap.add_argument("--filters_yml", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    cfg = yaml.safe_load(open(args.filters_yml))
+    rows = []
+
+    for path in sorted(glob.glob(args.vcf_glob, recursive=True)):
+        v = VCF(path)
+        tumor = pick_tumor_sample(v)
+        pair = os.path.basename(os.path.dirname(path))
+
+        for var in v:
+            if cfg.get("require_filter") and var.FILTER not in (None, "PASS"):
+                continue
+
+            # Basic fields
+            chrom, pos, ref = var.CHROM, var.POS, var.REF
+            alts = var.ALT
+
+            # FORMAT fields (may be missing depending on settings)
+            dp = var.format("DP")
+            ad = var.format("AD")
+            af = var.format("AF")
+
+            # pick tumor index
+            t_idx = v.samples.index(tumor)
+
+            t_dp = int(dp[t_idx][0]) if dp is not None else None
+            t_ad_ref, t_ad_alt = None, None
+            if ad is not None:
+                # AD usually is [ref, alt] (may be multi-ALT)
+                t_ad_ref = int(ad[t_idx][0])
+                t_ad_alt = int(ad[t_idx][1]) if ad[t_idx].shape[0] > 1 else None
+
+            # apply depth thresholds if available
+            if cfg.get("min_dp") and t_dp is not None and t_dp < cfg["min_dp"]:
+                continue
+            if cfg.get("min_alt_depth") and t_ad_alt is not None and t_ad_alt < cfg["min_alt_depth"]:
+                continue
+
+            # classify variant
+            is_snv = (len(ref) == 1 and all(len(a) == 1 for a in alts))
+            is_indel = any(len(a) != len(ref) for a in alts)
+
+            rows.append({
+                "pair": pair,
+                "tumor_sample": tumor,
+                "chrom": chrom,
+                "pos": pos,
+                "ref": ref,
+                "alt": ",".join(alts),
+                "filter": var.FILTER or "PASS",
+                "tumor_dp": t_dp,
+                "tumor_ad_ref": t_ad_ref,
+                "tumor_ad_alt": t_ad_alt,
+                "is_snv": is_snv,
+                "is_indel": is_indel,
+            })
+
+    df = pd.DataFrame(rows)
+    df.to_csv(args.out, index=False)
+
+if __name__ == "__main__":
+    main()
+```
+
+Run it:
+```bash
+python scripts/mutect2_vcf_to_table.py \
+  --vcf_glob "results_smoke_mutect2/**/filtered*Mutect2*.vcf.gz" \
+  --filters_yml analysis/filters.yml \
+  --out analysis/mutect2_variants_filtered.csv
+```
+
+## 3. Make the key summary table you actually care about
+Now compute per-pair metrics:
+- total PASS variants (after your DP/ALT filters)
+- SNVs
+- indels
+- C→T SNVs
+- C→T fraction
+
+Add scripts/summarize_burden.py:
+```python
+#!/usr/bin/env python3
+import pandas as pd
+
+df = pd.read_csv("analysis/mutect2_variants_filtered.csv")
+
+# explode multi-ALT for substitution counting
+df2 = df.assign(alt=df["alt"].str.split(",")).explode("alt")
+
+df2["sub"] = df2["ref"] + ">" + df2["alt"]
+is_ct = (df2["sub"] == "C>T")
+
+summary = (df2.groupby("pair")
+           .agg(total_variants=("pos","count"),
+                snvs=("is_snv","sum"),
+                indels=("is_indel","sum"),
+                c_to_t=("sub", lambda s: (s=="C>T").sum()))
+           .reset_index())
+
+summary["c_to_t_fraction_of_snvs"] = summary["c_to_t"] / summary["snvs"].replace(0, pd.NA)
+summary.to_csv("analysis/burden_summary.csv", index=False)
+print(summary)
+```
+
+Run:
+```bash
+python scripts/summarize_burden.py
+```
+
+## 4. Normalize by callable genome
+Your filters include DP≥15, but “#variants” alone is meaningless unless you account for how much of the genome was callable at that depth.
+
+You already have mosdepth reports for each sample. Use those to compute “bases with depth ≥ 15” per sample and normalize:
+- burden = variants / callable_bases * 1e9 (mutations per Gb)
+
+This is the step that turns “counts” into “scientifically defensible”.
+
+(Implementation depends on which mosdepth outputs Sarek emitted for your run; easiest is using mosdepth’s depth distribution / threshold outputs. Keep it deterministic: parse a text file, compute callable bases, save to analysis/callable_bases.csv.)
+
+## 5. Plotting (minimal, effective)
+Start with three plots that immediately communicate your story:
+1. Burden barplot: total SNVs, indels per clone vs control
+2. C→T fraction per clone (CBE signature sanity check)
+3. VAF distribution (are calls clonal-ish ~0.5/1.0 or low-frequency noise?)
+
+A quick matplotlib script is enough for now (commit it), then later you can switch to R/ggplot if you want publication aesthetics.
+
+## 6. Add a single “make everything” command
+Your future self will thank you.
+
+Create a Makefile:
+```make
+all: analysis/burden_summary.csv
+
+analysis/mutect2_variants_filtered.csv:
+	python scripts/mutect2_vcf_to_table.py \
+	  --vcf_glob "results_smoke_mutect2/**/filtered*Mutect2*.vcf.gz" \
+	  --filters_yml analysis/filters.yml \
+	  --out analysis/mutect2_variants_filtered.csv
+
+analysis/burden_summary.csv: analysis/mutect2_variants_filtered.csv
+	python scripts/summarize_burden.py
+```
+
+Then you run:
+```bash
+make
+```
+
+## 7. When you move to the cluster later
+
+You keep everything above identical. Only two things change:
+- the OUTDIR you point your analysis scripts at
+- the compute profile/config used to generate that outdir
+That’s the whole point of separating pipeline vs analysis.
+
 
 ### Planned downstream outputs (to be implemented in scripts/)
 - Apply publication filters (e.g., DP≥15, ALT depth≥5)

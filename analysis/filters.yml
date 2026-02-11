@@ -1,0 +1,8 @@
+# high-confidence subset (your paper-style thresholds)
+require_filter: "PASS"
+min_dp: 15
+min_alt_depth: 5
+
+# what you care about
+count_substitutions: ["C>T"]
+count_indels: true
