@@ -377,11 +377,36 @@ Skeleton you can actually use:
 import argparse, glob, os, yaml
 import pandas as pd
 from cyvcf2 import VCF
+import os
+import re
+from pathlib import Path
 
-def pick_tumor_sample(vcf):
-    # For tumor/normal VCFs, you usually have 2 samples; tumor is often second, but don't assume blindly.
-    # We'll pick the sample with higher median ALT depth on the fly later; for now pick last.
-    return vcf.samples[-1]
+def split_pair(pair: str):
+    """Split '<tumor>_vs_<normal>' into (tumor, normal)."""
+    if "_vs_" not in pair:
+        return None, None
+    return pair.split("_vs_", 1)
+
+def resolve_vcf_sample(vcf_samples, simple_name: str):
+    """
+    Map a 'simple' sample name (e.g. '240702-hiPSC-wt') to an actual VCF sample ID
+    (e.g. 'P1_240702-hiPSC-wt').
+
+    Strategy:
+      - exact match
+      - suffix match: *_<simple_name>
+    """
+    if simple_name in vcf_samples:
+        return simple_name
+
+    hits = [s for s in vcf_samples if s.endswith("_" + simple_name)]
+    if len(hits) == 1:
+        return hits[0]
+    if len(hits) > 1:
+        # pick the most specific (usually the longest)
+        return sorted(hits, key=len, reverse=True)[0]
+
+    return None
 
 def main():
     ap = argparse.ArgumentParser()
@@ -394,60 +419,77 @@ def main():
     rows = []
 
     for path in sorted(glob.glob(args.vcf_glob, recursive=True)):
-        v = VCF(path)
-        tumor = pick_tumor_sample(v)
-        pair = os.path.basename(os.path.dirname(path))
+    v = VCF(path)
 
-        for var in v:
-            if cfg.get("require_filter") and var.FILTER not in (None, "PASS"):
-                continue
+    # Pair name is typically the parent directory name
+    pair = Path(path).parent.name
+    tumor_simple, normal_simple = split_pair(pair)
 
-            # Basic fields
-            chrom, pos, ref = var.CHROM, var.POS, var.REF
-            alts = var.ALT
+    if tumor_simple is None or normal_simple is None:
+        raise SystemExit(f"Expected pair name like '<tumor>_vs_<normal>', got: {pair}")
 
-            # FORMAT fields (may be missing depending on settings)
-            dp = var.format("DP")
-            ad = var.format("AD")
-            af = var.format("AF")
+    # Resolve to actual VCF sample IDs
+    tumor = resolve_vcf_sample(v.samples, tumor_simple)
+    normal = resolve_vcf_sample(v.samples, normal_simple)
 
-            # pick tumor index
-            t_idx = v.samples.index(tumor)
+    if tumor is None:
+        raise SystemExit(f"Could not resolve tumor sample for pair={pair}. VCF samples={v.samples}")
+    if normal is None:
+        raise SystemExit(f"Could not resolve normal sample for pair={pair}. VCF samples={v.samples}")
 
-            t_dp = int(dp[t_idx][0]) if dp is not None else None
-            t_ad_ref, t_ad_alt = None, None
-            if ad is not None:
-                # AD usually is [ref, alt] (may be multi-ALT)
-                t_ad_ref = int(ad[t_idx][0])
-                t_ad_alt = int(ad[t_idx][1]) if ad[t_idx].shape[0] > 1 else None
+    # Indices
+    t_idx = v.samples.index(tumor)
+    n_idx = v.samples.index(normal)  # not used yet, but useful later
 
-            # apply depth thresholds if available
-            if cfg.get("min_dp") and t_dp is not None and t_dp < cfg["min_dp"]:
-                continue
-            if cfg.get("min_alt_depth") and t_ad_alt is not None and t_ad_alt < cfg["min_alt_depth"]:
-                continue
+    for var in v:
+        if cfg.get("require_filter") and var.FILTER not in (None, "PASS"):
+            continue
 
-            # classify variant
-            is_snv = (len(ref) == 1 and all(len(a) == 1 for a in alts))
-            is_indel = any(len(a) != len(ref) for a in alts)
+        chrom, pos, ref = var.CHROM, var.POS, var.REF
+        alts = var.ALT
 
-            rows.append({
-                "pair": pair,
-                "tumor_sample": tumor,
-                "chrom": chrom,
-                "pos": pos,
-                "ref": ref,
-                "alt": ",".join(alts),
-                "filter": var.FILTER or "PASS",
-                "tumor_dp": t_dp,
-                "tumor_ad_ref": t_ad_ref,
-                "tumor_ad_alt": t_ad_alt,
-                "is_snv": is_snv,
-                "is_indel": is_indel,
-            })
+        dp = var.format("DP")
+        ad = var.format("AD")
+        af = var.format("AF")
 
-    df = pd.DataFrame(rows)
-    df.to_csv(args.out, index=False)
+        t_dp = int(dp[t_idx][0]) if dp is not None else None
+        t_ad_ref, t_ad_alt = None, None
+        if ad is not None:
+            t_ad_ref = int(ad[t_idx][0])
+            t_ad_alt = int(ad[t_idx][1]) if ad[t_idx].shape[0] > 1 else None
+
+        # apply thresholds if available
+        if cfg.get("min_dp") and t_dp is not None and t_dp < cfg["min_dp"]:
+            continue
+        if cfg.get("min_alt_depth") and t_ad_alt is not None and t_ad_alt < cfg["min_alt_depth"]:
+            continue
+
+        is_snv = (len(ref) == 1 and all(len(a) == 1 for a in alts))
+        is_indel = any(len(a) != len(ref) for a in alts)
+
+        rows.append({
+            "pair": pair,
+            "tumor_simple": tumor_simple,
+            "normal_simple": normal_simple,
+            "tumor_sample": tumor,
+            "normal_sample": normal,
+
+            "chrom": chrom,
+            "pos": pos,
+            "ref": ref,
+            "alt": ",".join(alts),
+            "filter": var.FILTER or "PASS",
+
+            "tumor_dp": t_dp,
+            "tumor_ad_ref": t_ad_ref,
+            "tumor_ad_alt": t_ad_alt,
+
+            "is_snv": is_snv,
+            "is_indel": is_indel,
+        })
+
+df = pd.DataFrame(rows)
+df.to_csv(args.out, index=False)
 
 if __name__ == "__main__":
     main()
@@ -461,6 +503,8 @@ python scripts/mutect2_vcf_to_table.py \
   --out analysis/mutect2_variants_filtered.csv
 ```
 Note: replace results_smoke_mutect2/** etc. with correct path.
+or try this `--vcf_glob "results_smoke_mutect2/**/filtered*Mutect2*.vcf.gz" \`
+
 
 ## 3. Make the key summary table you actually care about
 Now compute per-pair metrics:
@@ -523,6 +567,18 @@ find "$OUTDIR" -type f -name "*.mosdepth.global.dist.txt" | sort
 ```
 => Use `recal.mosdepth.global.dist.txt` by default, because it corresponds to the BAM/CRAM that variant calling is typically run on (post-BQSR). It also keeps your bookkeeping consistent with recalibrated.csv.
 
+### Create a chromosome sizes file (once)
+First, try to find an existing `.fai` (FASTA index) from your run:
+```bash
+find . -name "*.fai" | grep -E "GRCh38|assembly38|Homo_sapiens" | head -n 20
+```
+
+If you find something like Homo_sapiens_assembly38.fasta.fai, create chrom sizes:
+```bash
+mkdir -p resources
+cut -f1,2 /path/to/Homo_sapiens_assembly38.fasta.fai > resources/GRCh38.chrom.sizes
+```
+
 ### Add a script to compute callable bases
 Create `scripts/callable_bases_from_mosdepth.py`:
 
@@ -534,65 +590,116 @@ import pandas as pd
 import re
 from collections import defaultdict
 
-def sum_callable_from_dist(path: Path, min_depth: int) -> tuple[int, int]:
-    callable_bases = 0
-    total_bases = 0
+CANONICAL = set([f"chr{i}" for i in range(1,23)] + ["chrX","chrY"])
+CANONICAL_NOCHR = set([str(i) for i in range(1,23)] + ["X","Y"])
+
+def load_chrom_sizes(path: Path) -> dict:
+    sizes = {}
     with path.open() as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            depth_str, bases_str = re.split(r"\s+", line)[:2]
-            depth = int(depth_str)
-            bases = int(bases_str)
-            total_bases += bases
-            if depth >= min_depth:
-                callable_bases += bases
-    return callable_bases, total_bases
+            chrom, length = re.split(r"\s+", line)[:2]
+            sizes[chrom] = int(length)
+    if not sizes:
+        raise SystemExit(f"No chrom sizes read from {path}")
+    return sizes
 
 def parse_name(path: Path):
-    # Expect: <sample>.(recal|md).mosdepth.global.dist.txt
+    # <sample>.(recal|md).mosdepth.global.dist.txt
     m = re.match(r"^(?P<sample>.+)\.(?P<stage>recal|md)\.mosdepth\.global\.dist\.txt$", path.name)
     if not m:
         return None, None
     return m.group("sample"), m.group("stage")
 
+def callable_from_fraction_dist(dist_path: Path, chrom_sizes: dict, min_depth: int, canonical_only: bool=True):
+    # Expected format: chrom  depth  fraction
+    # fraction = proportion of bases with depth >= depth (cumulative)
+    frac_at = defaultdict(dict)  # chrom -> depth -> frac
+
+    with dist_path.open() as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = re.split(r"\s+", line)
+            if len(parts) < 3:
+                continue
+            chrom = parts[0]
+            if not parts[1].isdigit():
+                continue
+            depth = int(parts[1])
+            try:
+                frac = float(parts[2])
+            except ValueError:
+                continue
+            frac_at[chrom][depth] = frac
+
+    # Decide canonical matching with/without chr prefix
+    def is_canonical(ch):
+        if ch in CANONICAL: return True
+        if ch in CANONICAL_NOCHR: return True
+        return False
+
+    total_bases = 0
+    callable_bases = 0
+
+    for chrom, length in chrom_sizes.items():
+        if canonical_only and not is_canonical(chrom):
+            continue
+
+        # Try exact chrom name match first, then try adding/removing 'chr'
+        dmap = frac_at.get(chrom)
+        if dmap is None:
+            alt = chrom[3:] if chrom.startswith("chr") else "chr" + chrom
+            dmap = frac_at.get(alt, {})
+
+        frac = dmap.get(min_depth, 0.0)  # if min_depth not present, treat as 0
+        total_bases += length
+        callable_bases += int(round(frac * length))
+
+    callable_fraction = (callable_bases / total_bases) if total_bases else None
+    return callable_bases, total_bases, callable_fraction
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--outdir", required=True)
+    ap.add_argument("--chrom-sizes", required=True, help="TSV: chrom<TAB>length (e.g. resources/GRCh38.chrom.sizes)")
     ap.add_argument("--min-depth", type=int, default=15)
-    ap.add_argument("--prefer", choices=["recal", "md"], default="recal",
-                    help="Which mosdepth stage to use when both exist (default: recal)")
+    ap.add_argument("--prefer", choices=["recal", "md"], default="recal")
+    ap.add_argument("--canonical-only", action="store_true", default=True)
+    ap.add_argument("--all-contigs", dest="canonical_only", action="store_false")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     outdir = Path(args.outdir)
+    chrom_sizes = load_chrom_sizes(Path(args.chrom_sizes))
+
     files = sorted(outdir.rglob("*.mosdepth.global.dist.txt"))
     if not files:
         raise SystemExit(f"No *.mosdepth.global.dist.txt found under {outdir}")
 
-    # Group by biological sample, choose preferred stage
-    by_sample = defaultdict(dict)  # sample -> {stage: path}
+    by_sample = defaultdict(dict)
     for p in files:
         sample, stage = parse_name(p)
         if sample and stage:
             by_sample[sample][stage] = p
 
-    if not by_sample:
-        raise SystemExit("Found mosdepth dist files, but none matched expected naming with .md or .recal.")
-
     rows = []
     for sample, stages in sorted(by_sample.items()):
         stage = args.prefer if args.prefer in stages else ("md" if "md" in stages else next(iter(stages)))
         path = stages[stage]
-        callable_bases, total_bases = sum_callable_from_dist(path, args.min_depth)
+        callable_bases, total_bases, callable_fraction = callable_from_fraction_dist(
+            path, chrom_sizes, args.min_depth, canonical_only=args.canonical_only
+        )
         rows.append({
             "sample": sample,
             "stage": stage,
             "min_depth": args.min_depth,
             "callable_bases": callable_bases,
             "total_bases": total_bases,
-            "callable_fraction": (callable_bases / total_bases) if total_bases else None,
+            "callable_fraction": callable_fraction,
             "source": str(path),
         })
 
@@ -605,22 +712,514 @@ if __name__ == "__main__":
     main()
 ```
 
-Run it (recommended: use recal):
+Run it (recommended: use recal) with --min-depth 15 (DP ≥ 15) for real data / paper thresholds:
 ```bash
 python scripts/callable_bases_from_mosdepth.py \
   --outdir results_smoke_mutect2 \
+  --chrom-sizes resources/GRCh38.chrom.sizes \
   --min-depth 15 \
   --prefer recal \
-  --out analysis/callable_bases.csv
+  --out analysis/callable_bases_dp15.csv
+```
+
+Run it (recommended: use recal) with --min-depth 1 (DP ≥ 1) for development/testing:
+```bash
+python scripts/callable_bases_from_mosdepth.py \
+  --outdir results_smoke_mutect2 \
+  --chrom-sizes resources/GRCh38.chrom.sizes \
+  --min-depth 1 \
+  --prefer recal \
+  --out analysis/callable_bases_dp1.csv
+```
+
+### Make sure sample names match
+Your burden table uses pair and tumor_sample (from the VCF). The callable table uses the ***mosdepth prefix sample name***. Those may not be identical.
+
+Quick check:
+```bash
+python - <<'PY'
+import pandas as pd
+v = pd.read_csv("analysis/mutect2_variants_filtered.csv")
+c = pd.read_csv("analysis/callable_bases_dp1.csv")
+print("\nTumor sample names from VCF:")
+print(sorted(v["tumor_sample"].dropna().unique()))
+print("\nMosdepth sample names:")
+print(sorted(c["sample"].dropna().unique()))
+PY
+```
+
+If they match exactly, great. If not, we do a tiny mapping file once and stop wasting time.
+
+### If names don’t match: create a one-time mapping file
+Create `analysis/sample_map.csv`:
+```csv
+tumor_sample,mosdepth_sample
+P1_240702-hiPSC-O2ko-O8,240702-hiPSC-O2ko-O8.0008
+```
+(Use the real names printed by the check above.)
+
+
+### Normalize burden per callable Gb
+
+Create `scripts/normalize_burden.py` (this version supports optional sample mapping):
+```python
+#!/usr/bin/env python3
+import argparse
+import pandas as pd
+from pathlib import Path
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--burden", default="analysis/burden_summary.csv")
+    ap.add_argument("--variants", default="analysis/mutect2_variants_filtered.csv")
+    ap.add_argument("--callable", required=True)
+    ap.add_argument("--sample-map", default=None, help="Optional CSV with columns tumor_sample,mosdepth_sample")
+    ap.add_argument("--out", default="analysis/burden_summary_normalized.csv")
+    args = ap.parse_args()
+
+    burden = pd.read_csv(args.burden)
+    variants = pd.read_csv(args.variants)
+    callable_df = pd.read_csv(args.callable)
+
+    # pair -> tumor sample (from variant table)
+    tumor_map = (variants.groupby("pair")["tumor_sample"]
+                 .agg(lambda s: s.value_counts().index[0])
+                 .reset_index()
+                 .rename(columns={"tumor_sample": "tumor_sample"}))
+
+    # optional mapping tumor_sample -> mosdepth_sample
+    if args.sample_map:
+        smap = pd.read_csv(args.sample_map)
+        tumor_map = tumor_map.merge(smap, on="tumor_sample", how="left")
+        tumor_map["callable_sample"] = tumor_map["mosdepth_sample"].fillna(tumor_map["tumor_sample"])
+    else:
+        tumor_map["callable_sample"] = tumor_map["tumor_sample"]
+
+    merged = burden.merge(tumor_map[["pair","tumor_sample","callable_sample"]], on="pair", how="left").merge(
+        callable_df[["sample","callable_bases"]],
+        left_on="callable_sample", right_on="sample", how="left"
+    )
+
+    if merged["callable_bases"].isna().any():
+        missing = merged[merged["callable_bases"].isna()][["pair","tumor_sample","callable_sample"]]
+        raise SystemExit(
+            "Missing callable bases for some pairs.\n"
+            "Fix by adding analysis/sample_map.csv.\n\n"
+            f"{missing.to_string(index=False)}"
+        )
+
+    gb = merged["callable_bases"] / 1e9
+    merged["total_per_Gb"] = merged["total_variants"] / gb
+    merged["snvs_per_Gb"] = merged["snvs"] / gb
+    merged["indels_per_Gb"] = merged["indels"] / gb
+    merged["c_to_t_per_Gb"] = merged["c_to_t"] / gb
+
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    merged.to_csv(args.out, index=False)
+    print(merged)
+
+if __name__ == "__main__":
+    main()
+```
+
+Run it using dp1 callable (for dev plots):
+```bash
+python scripts/normalize_burden.py \
+  --callable analysis/callable_bases_dp1.csv \
+  --sample-map analysis/sample_map.csv \
+  --out analysis/burden_summary_normalized_dp1.csv
 ```
 
 ## 5. Plotting (minimal, effective)
-Start with three plots that immediately communicate your story:
-1. Burden barplot: total SNVs, indels per clone vs control
-2. C→T fraction per clone (CBE signature sanity check)
-3. VAF distribution (are calls clonal-ish ~0.5/1.0 or low-frequency noise?)
 
-A quick matplotlib script is enough for now (commit it), then later you can switch to R/ggplot if you want publication aesthetics.
+### 5A: Basic burden plots
+Create `scripts/plot_burden.py`
+```python
+#!/usr/bin/env python3
+import argparse
+from pathlib import Path
+import pandas as pd
+import matplotlib.pyplot as plt
+
+def main():
+    ap = argparse.ArgumentParser(description="Plot burden summaries (counts or per-Gb).")
+    ap.add_argument("--infile", required=True, help="CSV like analysis/burden_summary_normalized_dp1.csv or analysis/burden_summary.csv")
+    ap.add_argument("--outdir", default="analysis/plots")
+    ap.add_argument("--label-col", default="pair", help="Column to use for x-axis labels")
+    ap.add_argument("--mode", choices=["per_gb", "counts"], default="per_gb",
+                    help="Use per-Gb columns (per_gb) or raw count columns (counts)")
+    args = ap.parse_args()
+
+    df = pd.read_csv(args.infile)
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    labels = df[args.label_col].astype(str).tolist()
+    x = list(range(len(labels)))
+
+    if args.mode == "per_gb":
+        snv_col = "snvs_per_Gb"
+        indel_col = "indels_per_Gb"
+        ct_col = "c_to_t_per_Gb"
+        ylab_burden = "Variants per callable Gb"
+        ylab_ct = "C→T SNVs per callable Gb"
+    else:
+        snv_col = "snvs"
+        indel_col = "indels"
+        ct_col = "c_to_t"
+        ylab_burden = "Variant counts"
+        ylab_ct = "C→T SNV counts"
+
+    # 1) Stacked SNVs + indels
+    plt.figure()
+    plt.bar(x, df[snv_col], label="SNVs")
+    plt.bar(x, df[indel_col], bottom=df[snv_col], label="Indels")
+    plt.xticks(x, labels, rotation=45, ha="right")
+    plt.ylabel(ylab_burden)
+    plt.title("Mutation burden")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(outdir / f"burden_stacked_{args.mode}.png", dpi=200)
+    plt.close()
+
+    # 2) C->T fraction of SNVs (works for both modes)
+    if "c_to_t_fraction_of_snvs" in df.columns:
+        plt.figure()
+        plt.bar(x, df["c_to_t_fraction_of_snvs"])
+        plt.xticks(x, labels, rotation=45, ha="right")
+        plt.ylabel("C→T / SNVs")
+        plt.title("C→T fraction among SNVs")
+        plt.tight_layout()
+        plt.savefig(outdir / "ct_fraction.png", dpi=200)
+        plt.close()
+
+    # 3) C->T burden (per_Gb or counts)
+    if ct_col in df.columns:
+        plt.figure()
+        plt.bar(x, df[ct_col])
+        plt.xticks(x, labels, rotation=45, ha="right")
+        plt.ylabel(ylab_ct)
+        plt.title("C→T burden")
+        plt.tight_layout()
+        plt.savefig(outdir / f"ct_burden_{args.mode}.png", dpi=200)
+        plt.close()
+
+    print(f"Wrote plots to: {outdir}")
+
+if __name__ == "__main__":
+    main()
+```
+
+**Run it**:
+For development (your downsampled run), use dp1-normalized:
+```bash
+python scripts/plot_burden.py \
+  --infile analysis/burden_summary_normalized_dp1.csv \
+  --outdir analysis/plots \
+  --mode per_gb
+```
+
+Also generate raw-count plots:
+```bash
+python scripts/plot_burden.py \
+  --infile analysis/burden_summary.csv \
+  --outdir analysis/plots \
+  --mode counts
+```
+
+Outputs:
+- `analysis/plots/burden_stacked_per_gb.png`
+- `analysis/plots/burden_stacked_counts.png`
+- `analysis/plots/ct_fraction.png`
+- `analysis/plots/ct_burden_per_gb.png` (and/or _counts)
+
+### 5B: VAF distribution
+Your per-variant table currently contains `tumor_ad_ref` and `tumor_ad_alt`, so we can compute an approximate VAF:
+
+`VAF = ALT / (REF + ALT)`
+
+**Create `scripts/plot_vaf.py`**
+```python
+#!/usr/bin/env python3
+import argparse
+from pathlib import Path
+import pandas as pd
+import matplotlib.pyplot as plt
+
+def main():
+    ap = argparse.ArgumentParser(description="Plot VAF distributions from mutect2_variants_filtered.csv")
+    ap.add_argument("--variants", default="analysis/mutect2_variants_filtered.csv")
+    ap.add_argument("--outdir", default="analysis/plots")
+    ap.add_argument("--by", choices=["pair", "tumor_simple", "tumor_sample"], default="pair",
+                    help="Group VAF histogram by this column")
+    args = ap.parse_args()
+
+    df = pd.read_csv(args.variants)
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    # drop rows without AD
+    df = df.dropna(subset=["tumor_ad_ref", "tumor_ad_alt"])
+    if df.empty:
+        raise SystemExit("No AD fields found (tumor_ad_ref/tumor_ad_alt are NA). Cannot plot VAF.")
+
+    df["vaf"] = df["tumor_ad_alt"] / (df["tumor_ad_ref"] + df["tumor_ad_alt"])
+
+    for key, sub in df.groupby(args.by):
+        plt.figure()
+        plt.hist(sub["vaf"], bins=30)
+        plt.xlabel("VAF (ALT / (REF+ALT))")
+        plt.ylabel("Variant count")
+        plt.title(f"VAF distribution: {key}")
+        plt.tight_layout()
+        safe = str(key).replace("/", "_")
+        plt.savefig(outdir / f"vaf_hist_{args.by}_{safe}.png", dpi=200)
+        plt.close()
+
+    print(f"Wrote VAF plots to: {outdir}")
+
+if __name__ == "__main__":
+    main()
+```
+
+**Run it:**
+```bash
+python scripts/plot_vaf.py \
+  --variants analysis/mutect2_variants_filtered.csv \
+  --outdir analysis/plots \
+  --by pair
+```
+
+### 5C: Substitution spectrum (simple 6-class SNV plot)
+For base editors you often want to see the substitution mix. This is a simple “C>A / C>G / C>T / T>A / T>C / T>G” plot (not context-aware, but very useful early on).
+
+Create `scripts/plot_substitution_spectrum.py`
+```python
+#!/usr/bin/env python3
+import argparse
+from pathlib import Path
+import pandas as pd
+import matplotlib.pyplot as plt
+
+def main():
+    ap = argparse.ArgumentParser(description="Plot substitution spectrum (6-class) from variants table.")
+    ap.add_argument("--variants", default="analysis/mutect2_variants_filtered.csv")
+    ap.add_argument("--outdir", default="analysis/plots")
+    ap.add_argument("--by", choices=["pair", "tumor_simple", "tumor_sample"], default="pair")
+    args = ap.parse_args()
+
+    df = pd.read_csv(args.variants)
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    # SNVs only + single-ALT only for clean spectrum
+    df = df[df["is_snv"] == True].copy()
+    if df.empty:
+        raise SystemExit("No SNVs found (is_snv == True).")
+
+    df["alt_list"] = df["alt"].astype(str).str.split(",")
+    df = df[df["alt_list"].apply(lambda x: len(x) == 1)].copy()
+    df["alt1"] = df["alt_list"].apply(lambda x: x[0])
+
+    # Collapse to pyrimidine convention (optional). For now: just ref>alt directly.
+    df["sub"] = df["ref"].astype(str) + ">" + df["alt1"].astype(str)
+
+    wanted = ["C>A","C>G","C>T","T>A","T>C","T>G"]
+    for key, subdf in df.groupby(args.by):
+        counts = subdf["sub"].value_counts().reindex(wanted, fill_value=0)
+
+        plt.figure()
+        plt.bar(range(len(wanted)), counts.values)
+        plt.xticks(range(len(wanted)), wanted)
+        plt.ylabel("Count")
+        plt.title(f"Substitution spectrum: {key}")
+        plt.tight_layout()
+        safe = str(key).replace("/", "_")
+        plt.savefig(outdir / f"sub_spectrum_{args.by}_{safe}.png", dpi=200)
+        plt.close()
+
+    print(f"Wrote substitution spectrum plots to: {outdir}")
+
+if __name__ == "__main__":
+    main()
+```
+
+**Run it:**
+```bash
+python scripts/plot_substitution_spectrum.py \
+  --variants analysis/mutect2_variants_filtered.csv \
+  --outdir analysis/plots \
+  --by pair
+```
+
+### 5D: Circos-like plot (quick “Kim-style” circular overview, without adopting Perl)
+Kim’s figure has multiple layers. You can already do a useful version with:
+- outer ring: chromosomes
+- inner marks: observed SNVs/indels from Mutect2
+- optional: predicted off-target sites from Cas-OFFinder (as BED)
+
+This script uses only matplotlib (no extra packages).
+
+**Create `scripts/plot_circos_like.py`:**
+```python
+#!/usr/bin/env python3
+import argparse
+from pathlib import Path
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+CANONICAL = [f"chr{i}" for i in range(1,23)] + ["chrX","chrY"]
+
+def load_chrom_sizes(path: str):
+    sizes = {}
+    with open(path) as f:
+        for line in f:
+            if not line.strip() or line.startswith("#"):
+                continue
+            chrom, length = line.strip().split()[:2]
+            sizes[chrom] = int(length)
+    # keep canonical order if possible
+    ordered = [(c, sizes[c]) for c in CANONICAL if c in sizes]
+    if ordered:
+        return ordered
+    return list(sizes.items())
+
+def build_offsets(chrom_sizes):
+    offsets = {}
+    cur = 0
+    for chrom, length in chrom_sizes:
+        offsets[chrom] = cur
+        cur += length
+    return offsets, cur
+
+def bed_midpoints(bed_path: str):
+    rows = []
+    with open(bed_path) as f:
+        for line in f:
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts = line.strip().split()
+            chrom = parts[0]
+            start = int(parts[1])
+            end = int(parts[2]) if len(parts) > 2 else start + 1
+            mid = (start + end) // 2
+            rows.append((chrom, mid))
+    return rows
+
+def main():
+    ap = argparse.ArgumentParser(description="Circos-like circular plot (chromosomes + observed variants + optional predicted sites).")
+    ap.add_argument("--variants", default="analysis/mutect2_variants_filtered.csv")
+    ap.add_argument("--chrom-sizes", required=True, help="resources/GRCh38.chrom.sizes")
+    ap.add_argument("--out", default="analysis/plots/circos_like_observed.png")
+    ap.add_argument("--pair", default=None, help="If set, plot only this pair; otherwise plot all pairs as separate tracks")
+    ap.add_argument("--pred-bed", default=None, help="Optional BED of predicted off-targets (Cas-OFFinder), chrom start end ...")
+    args = ap.parse_args()
+
+    df = pd.read_csv(args.variants)
+    if args.pair:
+        df = df[df["pair"] == args.pair].copy()
+        if df.empty:
+            raise SystemExit(f"No variants for pair={args.pair}")
+
+    chrom_sizes = load_chrom_sizes(args.chrom_sizes)
+    offsets, genome_len = build_offsets(chrom_sizes)
+
+    # Keep only variants on chroms present in chrom sizes
+    df = df[df["chrom"].isin(offsets.keys())].copy()
+    if df.empty:
+        raise SystemExit("No variants remaining after filtering to chrom sizes contigs.")
+
+    # Convert genomic coordinate to angle
+    gpos = df["chrom"].map(offsets).astype(int) + df["pos"].astype(int)
+    theta = 2 * np.pi * (gpos / genome_len)
+
+    # Track assignment: one radial ring per pair (or one ring if pair specified)
+    pairs = sorted(df["pair"].unique())
+    track_r = {}
+    base_r = 1.0
+    step = 0.08
+    for i, p in enumerate(pairs):
+        track_r[p] = base_r - (i+1)*step  # inside the chromosome ring
+
+    fig = plt.figure(figsize=(10,10))
+    ax = plt.subplot(111, polar=True)
+    ax.set_axis_off()
+
+    # Chromosome ring
+    start = 0
+    for chrom, length in chrom_sizes:
+        end = start + length
+        th0 = 2*np.pi*(start/genome_len)
+        th1 = 2*np.pi*(end/genome_len)
+        ax.plot([th0, th1], [base_r, base_r], linewidth=6)  # uses default color cycle
+        # label roughly mid
+        mid = (th0 + th1)/2
+        ax.text(mid, base_r + 0.05, chrom, fontsize=8, ha="center", va="center")
+        start = end
+
+    # Optional predicted track
+    if args.pred_bed:
+        preds = bed_midpoints(args.pred_bed)
+        pts = [(c, p) for c, p in preds if c in offsets]
+        if pts:
+            pred_gpos = np.array([offsets[c] + p for c, p in pts], dtype=float)
+            pred_th = 2*np.pi*(pred_gpos/genome_len)
+            ax.scatter(pred_th, np.full_like(pred_th, base_r-0.02), s=6, marker="|")
+
+    # Observed variants: SNVs vs indels markers
+    for p in pairs:
+        sub = df[df["pair"] == p].copy()
+        gpos = sub["chrom"].map(offsets).astype(int) + sub["pos"].astype(int)
+        th = 2*np.pi*(gpos/genome_len)
+        r = np.full_like(th, track_r[p], dtype=float)
+
+        snv = sub["is_snv"] == True
+        indel = sub["is_indel"] == True
+
+        if snv.any():
+            ax.scatter(th[snv], r[snv], s=10, marker="o", label=f"{p} SNVs")
+        if indel.any():
+            ax.scatter(th[indel], r[indel], s=14, marker="^", label=f"{p} indels")
+
+    # Legend (can be large)
+    ax.legend(loc="lower left", bbox_to_anchor=(1.02, 0.1), fontsize=7)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    plt.tight_layout()
+    plt.savefig(out, dpi=200, bbox_inches="tight")
+    plt.close()
+    print(f"Wrote circos-like plot: {out}")
+
+if __name__ == "__main__":
+    main()
+```
+
+
+**Run it (observed-only):**
+```bash
+python scripts/plot_circos_like.py \
+  --variants analysis/mutect2_variants_filtered.csv \
+  --chrom-sizes resources/GRCh38.chrom.sizes \
+  --out analysis/plots/circos_like_observed.png
+```
+
+**Run it with predicted off-targets (later)**
+Once you have Cas-OFFinder predictions as BED:
+```bash
+python scripts/plot_circos_like.py \
+  --variants analysis/mutect2_variants_filtered.csv \
+  --chrom-sizes resources/GRCh38.chrom.sizes \
+  --pred-bed analysis/cas_offinder_predictions.bed \
+  --out analysis/plots/circos_like_pred_plus_obs.png
+```
+This gives you a Kim-like visual scaffold without needing CNV/SV layers yet.
+
+
+
+
+
+# Ongoing
 
 ## 6. Add a single “make everything” command
 Your future self will thank you.

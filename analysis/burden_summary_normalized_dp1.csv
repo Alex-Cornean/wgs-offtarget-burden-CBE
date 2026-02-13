@@ -1,0 +1,2 @@
+pair,total_variants,snvs,indels,c_to_t,c_to_t_fraction_of_snvs,tumor_sample,callable_sample,sample,callable_bases,total_per_Gb,snvs_per_Gb,indels_per_Gb,c_to_t_per_Gb
+240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt,48,43,5,6,0.1395348837209302,P1_240702-hiPSC-O2ko-O8,240702-hiPSC-O2ko-O8,240702-hiPSC-O2ko-O8,397221997,120.83922935415886,108.25180962976731,12.587419724391548,15.104903669269858

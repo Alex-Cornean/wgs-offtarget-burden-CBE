@@ -1,0 +1,3 @@
+sample,stage,min_depth,callable_bases,total_bases,callable_fraction,source
+240702-hiPSC-O2ko-O8,recal,1,397221997,3088269832,0.12862282721673785,results_smoke_mutect2/reports/mosdepth/240702-hiPSC-O2ko-O8/240702-hiPSC-O2ko-O8.recal.mosdepth.global.dist.txt
+240702-hiPSC-wt,recal,1,400696758,3088269832,0.12974797533818605,results_smoke_mutect2/reports/mosdepth/240702-hiPSC-wt/240702-hiPSC-wt.recal.mosdepth.global.dist.txt
