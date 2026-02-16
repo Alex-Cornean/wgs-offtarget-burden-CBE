@@ -254,7 +254,44 @@ nextflow run nf-core/sarek -r 3.7.1 -profile docker \
   -resume
 ```
 
-# Stage 3: downstream analysis (local) - ongoing
+
+# Stage 3: Mutect2 tumor-normal + Manta + CNVkit run (Kim et al.-style)
+Kim et al. 2025, Experimental and Molecular Medicine
+https://doi.org/10.1038/s12276-025-01422-3 
+
+### Params file
+`params/sarek_smoke_kim_circos.yml`:
+
+```yaml
+input: "samplesheets/smoke.csv"
+outdir: "results_smoke_kim"
+genome: "GATK.GRCh38"
+
+# Core callers needed for Kim-like Circos layers
+tools: "mutect2,manta,cnvkit"
+
+# Recommended Mutect2 resources
+germline_resource: "resources/gatk_somatic_hg38/af-only-gnomad.hg38.vcf.gz"
+germline_resource_tbi: "resources/gatk_somatic_hg38/af-only-gnomad.hg38.vcf.gz.tbi"
+pon: "resources/gatk_somatic_hg38/1000g_pon.hg38.vcf.gz"
+pon_tbi: "resources/gatk_somatic_hg38/1000g_pon.hg38.vcf.gz.tbi"
+```
+
+Notes:
+- **Manta** outputs SV VCFs (somatic + diploid).
+- **CNVKit** outputs segments like `*.call.cns` which we’ll convert to a Circos track.
+- CNVKit is configurable and often benefits from a background reference (especially for capture data). Sarek explains the rationale.
+
+### Run
+```bash
+nextflow run nf-core/sarek -r 3.7.1 -profile docker \
+  -c conf/base.config \
+  -params-file params/sarek_smoke_kim_circos.yml \
+  -resume
+```
+
+
+# Stage 4: downstream analysis (local) - ongoing
 ### Find filtered Mutect2 VCFs 
 ```bash
 OUTDIR="results_smoke_mutect2"
@@ -1215,6 +1252,81 @@ python scripts/plot_circos_like.py \
 ```
 This gives you a Kim-like visual scaffold without needing CNV/SV layers yet.
 
+
+### Install/pin Circos in a reproducible way
+recommended Option A -> Docker: Circos via container
+
+Bioconda explicitly suggests using a Biocontainers image.
+
+First get the image
+as of 13/02/2026 this is the latest
+```bash
+docker pull quay.io/biocontainers/circos:0.69.2--0
+```
+
+Create a script: `scripts/run_circos.sh`
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Run from repo root
+docker run --rm -u "$(id -u)":"$(id -g)" \
+  -v "$PWD":"$PWD" -w "$PWD" \
+  quay.io/biocontainers/circos:<TAG> \
+  circos -conf circos/circos.conf
+```
+Pinning “exactly” means: replace <TAG> with a specific biocontainers tag you actually pulled and record it in the README.
+
+### Install/pin Cas-OFFinder (for Predict Off)
+Install/pin `Cas-OFFinder` (for Predict Off)
+```bash
+conda create -n casoff -c conda-forge -c bioconda cas-offinder=2.4.1
+conda activate casoff
+cas-offinder  # should print help
+```
+
+** well alternatively, it's likely easier to simply use the webtool, if there are only one or two target sites to check out: 
+
+Cas-OFFinder runs as:
+`cas-offinder <input> {C|G|A} <output> and expects an input file like below. https://github.com/snugel/cas-offinder 
+
+Cas-Offinder settings:
+so basically Chen et al. 2022, Nat Chem Biol https://doi.org/10.1038/s41589-022-01163-8 recommend these settings: 
+- 20 bp DNA input sequence
+- up to 3 nucleotide mismatches 
+- DNA buldge up to 1 nucleotide 
+
+while, Zhang et al. 2023, Nat Comm (https://doi.org/10.1038/s41467-023-41004-3) recommended the following settings: 
+- 20 bp DNA input sequence
+- up to 3 nucleotide mismatches 
+- DNA buldge up to 1 nucleotide 
+- RNA buldge up to 1 nucleotide 
+
+and we will stick to the Zhang et al. settings. 
+
+### Repo structure for “Kim-style Circos”
+
+create 
+```text
+circos/
+  circos.conf
+  karyotype/
+    hg38.karyotype.txt
+  data/
+    predict_off.txt
+    obs_off_A7.txt
+    obs_off_B2.txt
+    obs_sv_A7.txt
+    obs_sv_B2.txt
+    cnv_B2_loss.txt
+scripts/
+  circos/
+    make_karyotype_from_fai.py
+    casoffinder_to_tiles.py
+    mutect2_csv_to_tiles.py
+    manta_to_tiles.py
+    cnvkit_to_tiles.py
+```
 
 
 
