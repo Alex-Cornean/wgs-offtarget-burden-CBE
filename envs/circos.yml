@@ -1,0 +1,14 @@
+name: wgs-circos
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.11
+  - pandas
+  - cyvcf2
+  - pyyaml
+  - matplotlib
+  - numpy
+  - bedtools
+  - circos
+  - cas-offinder
+
+
