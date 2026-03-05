@@ -105,6 +105,9 @@ smoke.csv
 ############################
 resources/*
 !resources/.gitkeep
+resources/annotation/clinvar/
+resources/annotation/cosmic/
+resources/cache/
 
 # Reference / caches (huge)
 references/

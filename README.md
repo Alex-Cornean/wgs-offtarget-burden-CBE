@@ -157,10 +157,17 @@ process {
     time: 240.h
   ]
 
-  // Avoid BWA requesting 24 threads on a 16-thread laptop
+  // Belt + suspenders: force the BWA MEM step to <= 12 threads
   withName: /.*BWAMEM1_MEM.*/ {
-    cpus = 16
+    cpus = 12
   }
+}
+
+docker {
+  enabled = true
+
+  // Force-mount the whole repo so VEP can see custom annotation VCFs passed as raw strings
+  runOptions = "-v ${projectDir}:${projectDir}"
 }
 ```
 
@@ -212,6 +219,10 @@ tabix -p vcf resources/annotation/clinvar/clinvar.vcf.gz
 ```
 
 ## 2. COSMIC download + index (can’t be “one command”)
+
+This is a selection of the publications from COSMIC. If you use COSMIC in your work, please cite our most recent article in any publications (Sondka et al., 2024). https://doi.org/10.1093/nar/gkad986 
+
+
 COSMIC requires login and a license flow (non-commercial vs commercial). Download from their portal.
 
 Go to COSMIC downloads and fetch a GRCh38 VCF export that matches what you want (often “Coding” and optionally “NonCoding”).
@@ -223,155 +234,1048 @@ mkdir -p resources/annotation/cosmic
 # resources/annotation/cosmic/<something>.vcf.gz
 ```
 
-If you ended up with an unzipped .vcf, compress + index:
+### Go here for the ComsicCodingMuts: 
+https://illumina.github.io/NirvanaDocumentation/data-sources/cosmic
 
-# if needed (only if your COSMIC file is .vcf, not .vcf.gz)
-bgzip -c resources/annotation/cosmic/CosmicCodingMuts.vcf > resources/annotation/cosmic/CosmicCodingMuts.vcf.gz
-tabix -p vcf resources/annotation/cosmic/CosmicCodingMuts.vcf.gz
+### Go here for the CosmicNoncodingVariants:
+https://cancer.sanger.ac.uk/cosmic/download/cosmic/v103/noncodingvariantsvcf
 
+
+### Cosmic_NonCodingVariants_Vcf_v103_GRCh38.tar
+#### Downloading using command line tools
+**1. Generate an authentication string**
+Before you begin, you need to generate an authentication string using your registered email address and COSMIC password. Combine the email address and password and then encode them in Base64.
 ```bash
-export COSMIC_EMAIL="alex.cornean@pharma.uni-heidelberg.de"
-read -s -p "COSMIC password: " COSMIC_PASS; echo
+echo 'email@example.com:mycosmicpassword' | base64
+This request will return a response containing your Base64 encoded string.
+```
+Keep this authentication string as you will use it for all your downloads. Regenerate the string only if you change your COSMIC password.
 
-AUTH=$(printf '%s:%s' "$COSMIC_EMAIL" "$COSMIC_PASS" | base64 | tr -d '\n')
-
-curl -s \
-  -H "Authorization: Basic $AUTH" \
-  -H "Accept: application/json" \
-  https://cancer.sanger.ac.uk/cosmic/file_download/GRCh38/cosmic/v103 \
-  | python -m json.tool \
-  | head -n 40
+**2. Obtain a download URL**
+Make a request to the following URL, passing the authentication string from Step 1:
+```bash
+curl -H "Authorization: Basic <insert authorisation string from Step 1>" "https://cancer.sanger.ac.uk/api/mono/products/v1/downloads/scripted?path=grch38/cosmic/v103/VCF/Cosmic_NonCodingVariants_Vcf_v103_GRCh38.tar&bucket=downloads"
+```
+E.g.: 
+```bash curl -H "Authorization: Basic ZW1haWxAZXhhbXBsZS5jb206bXljb3NtaWNwYXNzd29yZAo=" "https://cancer.sanger.ac.uk/api/mono/products/v1/downloads/scripted?path=GRCh37/actionability/v9/Actionability_AllData_Tsv_v9_GRCh37.tar&bucket=downloads"
 ```
 
-COSMIC_EMAIL="alex.cornean@pharma.uni-heidelberg.de"
+**3. Download the data file**
+```bash 
+curl "Insert download link from step 2 between the quotes" --output <Name of the file>
+```
 
-curl -sS -u "$COSMIC_EMAIL" \
-  -H "Accept: application/json" \
-  -D /tmp/cosmic_headers.txt \
-  https://cancer.sanger.ac.uk/cosmic/file_download/GRCh38/cosmic/v103 \
-  -o /tmp/cosmic_list.json
+E.g.: 
+```bash
+curl "https://cog.sanger.ac.uk/cosmic/GRCh37/actionability/v9/Actionability_AllData_Tsv_v9_GRCh37.tar?AWSAccessKeyId=KFGH85D9KLWKC34GSl88&Expires=1521726406&Signature=Jf834Ck0%8GSkwd87S7xkvqkdfUV8%3D" --output Actionability_AllData_Tsv_v9_GRCh37.tar
+```
 
-# Inspect what happened
-tail -n +1 /tmp/cosmic_headers.txt | head -n 20
-head -c 200 /tmp/cosmic_list.json; echo
+Please note: The download link is valid for one hour, and you do not need to supply the authentication header for this request.
 
-# If it is JSON, this will pretty-print
-python -m json.tool /tmp/cosmic_list.json | head -n 40
+### Cosmic_CodingVariants_Vcf_v103_GRCh38.tar
+So apparently there was a small change: 
+https://cog.sanger.ac.uk/cosmic-cms-production/documents/Download_Files__Change_Log_-_v99_Users.pdf:
+*`CosmicCodingMuts.vcf` is split into two files: 
+- `Cosmic_GenomeScreensMutant_v99_GRCh37.vcf` and 
+- `Cosmic_CompleteTargetedScreensMutant_v99_GRCh37.vcf` Mutations with samples in both targeted and genome screens have been added to the genome screens file only to avoid duplication*
+Moreover, there are now also **normalised** versions for each VCF file available:
+VCF file of all coding variants (normalized) in the current release. The file
+has the variants 5' shifted as per the VCF standard, and the info part contains
+the 3' shifted syntaxes for cds and genome, along with the unshifted variants
+in the OLD_VARIANT field.
 
 
+-> so bascially I will need both files.
+
+--> https://cancer.sanger.ac.uk/cosmic/download/cosmic/v103/genomescreensmutantvcf
+
+### Next need to index the files: 
+```bash 
+tabix -p vcf resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.vcf.gz
+tabix -p vcf resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.vcf.gz
+tabix -p vcf resources/annotation/cosmic/Cosmic_NonCodingVariants_Normal_v103_GRCh38.vcf.gz
+```
 
 
-B) Tell Sarek how to add ClinVar/COSMIC fields (SnpSift DB sheet)
-
+## 3. Tell Sarek how to add ClinVar/COSMIC fields (SnpSift DB sheet)
 Sarek supports SnpSift annotation using a CSV “database samplesheet”. This is exactly meant for “dbSNP/gnomAD/ClinVar-like VCF annotation”.
 
 Create:
-
+```bash
 mkdir -p resources/annotation/snpsift
-
+```
 
 Now make this file:
-
+```bash
 cat > resources/annotation/snpsift/snpsift_databases.csv << 'CSV'
 vcf,tbi,fields,prefix,vardb
-resources/annotation/clinvar/clinvar.vcf.gz,resources/annotation/clinvar/clinvar.vcf.gz.tbi,CLNSIG;CLNDN;CLNREVSTAT;ALLELEID,ClinVar_,
-resources/annotation/cosmic/CosmicCodingMuts.vcf.gz,resources/annotation/cosmic/CosmicCodingMuts.vcf.gz.tbi,COSMIC_ID;GENE;LEGACY_ID,COSMIC_,
+resources/annotation/clinvar/clinvar.chr.vcf.gz,resources/annotation/clinvar/clinvar.chr.vcf.gz.tbi,CLNSIG;CLNREVSTAT;CLNDN;ALLELEID,ClinVar_,
+resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz.tbi,GENE;LEGACY_ID;HGVSG;HGVSC;HGVSP;GENOME_SCREEN_SAMPLE_COUNT,COSMIC_GS_,
+resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.chr.vcf.gz.tbi,GENE;LEGACY_ID;HGVSG;HGVSC;HGVSP;TARGETED_SCREEN_SAMPLE_COUNT,COSMIC_TS_,
+resources/annotation/cosmic/Cosmic_NonCodingVariants_Normal_v103_GRCh38.chr.vcf.gz,resources/annotation/cosmic/Cosmic_NonCodingVariants_Normal_v103_GRCh38.chr.vcf.gz.tbi,GENE;LEGACY_ID;HGVSG;SO_TERM;SAMPLE_COUNT;TIER;IS_CANONICAL,COSMIC_NC_,
 CSV
+```
 
-
-Two important notes (because biology is fun and nothing is standardized):
+Two important notes:
 
 The ClinVar INFO keys above are common in ClinVar VCFs, but you can confirm with:
-
+```bash
 bcftools view -h resources/annotation/clinvar/clinvar.vcf.gz | grep '^##INFO' | head
-
+```
 
 COSMIC INFO keys vary by export. Confirm with:
-
+```bash
 bcftools view -h resources/annotation/cosmic/CosmicCodingMuts.vcf.gz | grep '^##INFO' | head
-
+```
 
 If COSMIC_ID;GENE;LEGACY_ID don’t exist, replace them with whatever COSMIC actually provides.
 
-(If you don’t have bcftools: conda install -c bioconda bcftools.)
+Also run the following test 
 
-C) Build an “annotation-only” input samplesheet from your Mutect2 VCFs
+Confirm contig naming matches your Mutect2 VCFs
 
-Sarek can start at --step annotate using a CSV with at least: patient,sample,vcf.
+If one uses chr1 and the other uses 1, exact-match annotation will silently “work” and annotate nothing.
+```bash
+zcat -f results_smoke_mutect2/variant_calling/mutect2/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered.vcf.gz | grep -v '^#' | head -n 1 | cut -f1
+zcat -f resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.vcf.gz | grep -v '^#' | head -n 1 | cut -f1
+zcat -f resources/annotation/clinvar/clinvar.vcf.gz | grep -v '^#' | head -n 1 | cut -f1
+```
+Both should look like `chr1`, not one `1` and one `chr1`.
+
+### How to fix it: rename `COSMIC` and `ClinVar` contigs to `chr*` with bcftools annotate
+This is clean and preserves everything.
+
+1) Make a contig rename map
+
+Create `resources/annotation/cosmic/rename_chr.map`:
+```bash
+
+```
+
+Create `resources/annotation/clinvar/rename_chr.map`:
+```bash
+mkdir -p resources/annotation/clinvar
+cat > resources/annotation/clinvar/rename_chr.map <<'MAP'
+1	chr1
+2	chr2
+3	chr3
+4	chr4
+5	chr5
+6	chr6
+7	chr7
+8	chr8
+9	chr9
+10	chr10
+11	chr11
+12	chr12
+13	chr13
+14	chr14
+15	chr15
+16	chr16
+17	chr17
+18	chr18
+19	chr19
+20	chr20
+21	chr21
+22	chr22
+X	chrX
+Y	chrY
+MT	chrM
+M	chrM
+MAP
+```
+
+
+2) Rename + reindex each COSMIC & ClinVar VCF
+
+Run these (adjust paths if your filenames differ):
+```bash
+# GenomeScreens
+IN="resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.vcf.gz"
+OUT="resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz"
+
+bcftools annotate --rename-chrs resources/annotation/cosmic/rename_chr.map -Oz -o "$OUT" "$IN"
+tabix -f -p vcf "$OUT"
+
+# TargetedScreens
+IN="resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.vcf.gz"
+OUT="resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.chr.vcf.gz"
+
+bcftools annotate --rename-chrs resources/annotation/cosmic/rename_chr.map -Oz -o "$OUT" "$IN"
+tabix -f -p vcf "$OUT"
+
+# NonCoding (optional)
+IN="resources/annotation/cosmic/Cosmic_NonCodingVariants_Normal_v103_GRCh38.vcf.gz"
+OUT="resources/annotation/cosmic/Cosmic_NonCodingVariants_Normal_v103_GRCh38.chr.vcf.gz"
+
+bcftools annotate --rename-chrs resources/annotation/cosmic/rename_chr.map -Oz -o "$OUT" "$IN"
+tabix -f -p vcf "$OUT"
+
+# ClinVar
+IN="resources/annotation/clinvar/clinvar.vcf.gz"
+OUT="resources/annotation/clinvar/clinvar.chr.vcf.gz"
+
+bcftools annotate --rename-chrs resources/annotation/clinvar/rename_chr.map -Oz -o "$OUT" "$IN"
+tabix -f -p vcf "$OUT"
+```
+
+
+3) Verify the contigs now match
+```bash
+zcat -f "$OUT" | grep -v '^#' | head -n 1 | cut -f1
+```
+
+```bash
+zcat -f results_smoke_mutect2/variant_calling/mutect2/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered.vcf.gz | grep -v '^#' | head -n 1 | cut -f1
+zcat -f resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz | grep -v '^#' | head -n 1 | cut -f1
+zcat -f resources/annotation/clinvar/clinvar.chr.vcf.gz | grep -v '^#' | head -n 1 | cut -f1
+```
+
+# should print: chr1
+
+
+## 4. Build an “annotation-only” input samplesheet from your Mutect2 VCFs
+
+Sarek can start at `--step annotate` using a CSV with at least: `patient,sample,vcf`.
 
 First, find the Mutect2 filtered VCFs you want to annotate:
-
+```bash
 find results_smoke_mutect2 -name "*mutect2*filtered*.vcf.gz" | sort
-
+```
 
 Now generate an annotation samplesheet automatically:
-
+```bash
 mkdir -p samplesheets
 
-python - << 'PY'
-import glob, os
+python3 - << 'PY' > samplesheets/annotate_mutect2_vcfs.csv
+import os, subprocess
 
-vcfs = sorted(glob.glob("results_smoke_mutect2/**/**/*mutect2*filtered*.vcf.gz", recursive=True))
+cmd = ["find", "results_smoke_mutect2", "-type", "f", "-name", "*mutect2*filtered*.vcf.gz"]
+vcfs = subprocess.check_output(cmd, text=True).strip().splitlines()
+vcfs = [os.path.normpath(v) for v in vcfs if v.strip()]
+
 if not vcfs:
     raise SystemExit("No mutect2 filtered VCFs found under results_smoke_mutect2/")
 
 print("patient,sample,vcf")
-for v in vcfs:
-    # Use the pair folder name as the sample label (nice and explicit)
+for v in sorted(vcfs):
     pair = os.path.basename(os.path.dirname(v))
     print(f"pairs,{pair},{v}")
-PY > samplesheets/annotate_mutect2_vcfs.csv
+PY
+```
 
-D) Create a Sarek params file for “annotate-only” (VEP + SnpSift)
+## 5. Create a Sarek params file for “annotate-only” (VEP + SnpSift)
 
 Make:
-
+```bash
 mkdir -p params
+mkdir -p resources/cache/vep_cache
+```
 
-cat > params/sarek_annotate_vep_snpsift.yml << 'YAML'
+Create `params/sarek_annotate_vep_custom.yml`:
+```bash
+
+cat > params/sarek_annotate_vep_custom.yml << 'YAML'
 input: "samplesheets/annotate_mutect2_vcfs.csv"
 outdir: "results_smoke_annotated"
 genome: "GATK.GRCh38"
 
-# Only do annotation (no remapping etc.)
+# Annotation-only mode
 step: "annotate"
 
-# Run VEP + SnpSift (SnpSift is what we use for ClinVar/COSMIC VCF cross-reference here)
-tools: "vep,snpsift"
+# Only VEP here (snpsift is not a valid --tools option in Sarek 3.7.1)
+tools: "vep"
 
-# Cache handling: either point to a persistent cache, or let it live under outdir/cache
-download_cache: true
+# VEP cache handling
+download_cache: true #change to false once you have downloaded it once
 outdir_cache: "resources/cache"
 vep_cache: "resources/cache/vep_cache"
-
-# For human GRCh38
 vep_species: "homo_sapiens"
 vep_genome: "GRCh38"
-# Match to the VEP version bundled in the pipeline release you're using (3.7.1 defaults VEP in its tool stack)
-# If you want to be explicit and consistent, set the cache version you intend to use:
 vep_cache_version: 115
 
-# SnpSift database list (ClinVar + COSMIC)
-snpsift_databases: "resources/annotation/snpsift/snpsift_databases.csv"
+# Custom annotations added by VEP itself (exact matching)
+# NOTE: these files must be bgzipped + tabix indexed and contig names must match your Mutect2 VCFs (chr-prefixed).
+vep_custom_args: >
+  --custom file=resources/annotation/clinvar/clinvar.vcf.gz,short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG%CLNREVSTAT%CLNDN%ALLELEID
+  --custom file=resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,short_name=COSMIC_GS,format=vcf,type=exact,coords=0,fields=GENE%LEGACY_ID%HGVSG%HGVSC%HGVSP%GENOME_SCREEN_SAMPLE_COUNT
+  --custom file=resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,short_name=COSMIC_TS,format=vcf,type=exact,coords=0,fields=GENE%LEGACY_ID%HGVSG%HGVSC%HGVSP%TARGETED_SCREEN_SAMPLE_COUNT
 YAML
+```
 
+The cache parameters and the `--download_cache` mechanism are part of Sarek’s recommended way to handle VEP/SnpEff caches.
 
-The cache parameters and the --download_cache mechanism are part of Sarek’s recommended way to handle VEP/SnpEff caches.
-
-E) Run it (annotation-only, should be way faster than your 3h Mutect2 run)
+## 6. Run it (annotation-only, should be way faster than your 3h Mutect2 run)
+```bash
 nextflow run nf-core/sarek -r 3.7.1 -profile docker \
   -c conf/base.config \
-  -params-file params/sarek_annotate_vep_snpsift.yml \
+  -params-file params/sarek_annotate_vep_custom.yml \
   -resume
+```
+
+## 7. Confirm the annotations appeared
+
+Find an annotated VCF in results_smoke_annotated and look for VEP’s CSQ definition including your custom fields:
+
+1. Find annotated VCFs
+```bash
+find results_smoke_annotated -name "*.vcf.gz" | head -n 5
+VCF="PUT_ONE_OF_THE_OUTPUT_VCFS_HERE"
+```
+2. Inspect header for CSQ definition + custom fields
+```bash
+bcftools view -h results_smoke_annotated/annotation/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered_VEP.ann.vcf.gz 2>/dev/null | grep -E 'ID=CSQ|ClinVar|COSMIC' | head -20
+```
+
+**What you want to see:**
+- `CSQ` header exists
+- `ClinVar`, `COSMIC_GS`, `COSMIC_TS` fields appear in the CSQ format description (or otherwise show up in VEP output fields)
+
+If not, do not continue. Fix it now. Human tradition is to notice missing annotations after making twelve figures.
 
 
-Outputs land in results_smoke_annotated/annotation/<pair>/... with VEP-annotated VCFs and associated indexes.
+## 8. Make a flat annotated variant table per clone/pair
 
-F) What changes downstream (your scripts)
+You already have `scripts/mutect2_vcf_to_table.py`. Next step is to extend or wrap it so it can also pull annotation fields from VEP output.
 
-Without annotation, your downstream code only needs:
+You need a table with at least:
+- `pair` / `sample`
+- `chrom`, `pos`, `ref`, `alt`
+- `variant_type` (`SNV` / `INDEL`)
+- `substitution` (for SNVs)
+- `FILTER`, `VAF` (or tumor AF)
+- `consequence`, `gene`, `impact` (from VEP)
+- `ClinVar_*` fields (if present)
+- `COSMIC_*` hit flags / counts (if present)
 
-(chrom,pos,ref,alt,filter,DP,AD,AF) and your burden logic.
+Practical extraction options
+
+```bash
+VCF=$(find results_smoke_annotated -name "*_VEP.ann.vcf.gz" | head -1)
+PAIR=$(basename "$VCF" .mutect2.filtered_VEP.ann.vcf.gz | sed 's/_VEP\.ann$//')
+mkdir -p analysis/tables analysis/circos analysis/circlize_inputs analysis/tmp
+echo "$VCF"
+echo "$PAIR"
+```
+
+**bcftools +split-vep**
+
+#### 1. First inspect which CSQ fields you actually have
+```bash
+bcftools +split-vep results_smoke_annotated/annotation/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered_VEP.ann.vcf.gz -l | head -80
+```
+Or:
+```bash
+bcftools +split-vep "$VCF" -l | tee analysis/tmp/${PAIR}.csq_fields.txt | head -80
+```
+
+Your VEP custom annotations (ClinVar/COSMIC) should have created additional CSQ subfields, but the names can vary depending on how VEP emitted them.
+
+That lists CSQ fields. Then extract a TSV.
+
+Option B (more robust for your repo): update your Python parser
+
+Parse the CSQ header format, split INFO/CSQ, and flatten the first/most severe transcript per variant (or keep one row per transcript if you want detail).
+
+I’d recommend:
+- one variant-level table (collapsed transcript annotations)
+- one transcript-level table (optional, for debugging)
+
+#### 2. **Transcript-level table** (one row per variant-transcript annotation)
+This is the full table. It is larger, but it is the debug truth and useful when you later wonder why one variant got a weird consequence.
+
+**Recommended output columns**
+- Variant identity: CHROM POS REF ALT
+- Basic call info: FILTER, maybe QUAL
+- Sample AF (optional but useful)
+- Transcript-level VEP fields: Consequence, IMPACT, SYMBOL, Gene, Feature, BIOTYPE, EXON, HGVSc, HGVSp, etc.
+- ClinVar/COSMIC custom subfields (whatever your CSQ contains)
+
+**Command (transcript-level TSV):**
+This uses -d (duplicate rows per transcript) and %CSQ expanded with -A tab.
+
+Setup variables (once):
+```bash
+VCF=$(find results_smoke_annotated -name "*_VEP.ann.vcf.gz" | head -1)
+PAIR=$(basename "$VCF" .mutect2.filtered_VEP.ann.vcf.gz)
+mkdir -p analysis/tables analysis/tmp
+echo "$VCF"
+echo "$PAIR"
+```
+
+```bash
+(
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t' "CHROM" "POS" "REF" "ALT" "FILTER" "QUAL" "VARIANT_KEY" "SAMPLES_AF"
+  bcftools +split-vep "$VCF" -l | awk -F'\t' '{print $2}' | paste -sd $'\t' -
+  printf '\n'
+  bcftools +split-vep "$VCF" \
+    -d -A tab -u \
+    -f '%CHROM\t%POS\t%REF\t%ALT\t%FILTER\t%QUAL\t%CHROM:%POS:%REF:%ALT\t[%AF]\t%CSQ\n'
+) > "analysis/tables/${PAIR}.transcript_level.tsv"
+```
+
+What this does
+- `-d` duplicates rows so each transcript annotation becomes its own row
+- `-A tab` expands `%CSQ` into tab-separated columns
+- header is built dynamically from `+split-vep -l`, so it matches your actual CSQ schema
+
+Quick check:
+```bash
+head -5 "analysis/tables/${PAIR}.transcript_level.tsv" | cut -f1-20
+wc -l "analysis/tables/${PAIR}.transcript_level.tsv"
+```
+
+#### 3. **Variant-level table** (one row per variant, collapsed transcript annotation)
+This is the one you use for burden summaries.
+
+Since your custom fields are confirmed, we can request them explicitly.
+
+You need a clean one-row-per-variant table for burden summaries. The easiest strategy is:
+- use `+split-vep -s worst` to choose the most severe transcript annotation
+- print only the fields you care about
+
+This is exactly what `-s worst` is for.
+
+```bash
+(
+  printf '%s\n' "CHROM	POS	REF	ALT	FILTER	QUAL	VARIANT_KEY	SAMPLES_AF	Consequence	IMPACT	SYMBOL	Gene	Feature_type	Feature	BIOTYPE	EXON	INTRON	HGVSc	HGVSp	ClinVar	ClinVar_CLNSIG	ClinVar_CLNREVSTAT	ClinVar_CLNDN	ClinVar_ALLELEID	COSMIC_GS	COSMIC_GS_GENE	COSMIC_GS_LEGACY_ID	COSMIC_GS_HGVSG	COSMIC_GS_HGVSC	COSMIC_GS_HGVSP	COSMIC_GS_GENOME_SCREEN_SAMPLE_COUNT	COSMIC_TS	COSMIC_TS_GENE	COSMIC_TS_LEGACY_ID	COSMIC_TS_HGVSG	COSMIC_TS_HGVSC	COSMIC_TS_HGVSP	COSMIC_TS_TARGETED_SCREEN_SAMPLE_COUNT"
+  bcftools +split-vep "$VCF" \
+    -s worst -u \
+    -f '%CHROM\t%POS\t%REF\t%ALT\t%FILTER\t%QUAL\t%CHROM:%POS:%REF:%ALT\t[%AF]\t%Consequence\t%IMPACT\t%SYMBOL\t%Gene\t%Feature_type\t%Feature\t%BIOTYPE\t%EXON\t%INTRON\t%HGVSc\t%HGVSp\t%ClinVar\t%ClinVar_CLNSIG\t%ClinVar_CLNREVSTAT\t%ClinVar_CLNDN\t%ClinVar_ALLELEID\t%COSMIC_GS\t%COSMIC_GS_GENE\t%COSMIC_GS_LEGACY_ID\t%COSMIC_GS_HGVSG\t%COSMIC_GS_HGVSC\t%COSMIC_GS_HGVSP\t%COSMIC_GS_GENOME_SCREEN_SAMPLE_COUNT\t%COSMIC_TS\t%COSMIC_TS_GENE\t%COSMIC_TS_LEGACY_ID\t%COSMIC_TS_HGVSG\t%COSMIC_TS_HGVSC\t%COSMIC_TS_HGVSP\t%COSMIC_TS_TARGETED_SCREEN_SAMPLE_COUNT\n'
+) > "analysis/tables/${PAIR}.variant_level.tsv"
+```
+
+#### 4. Optional but strongly recommended: Split SAMPLES_AF into explicit columns (WT_AF, CLONE_AF)
+Right now `SAMPLES_AF` will be a comma-separated string in VCF sample order. Useful, but annoying.
+
+First check sample order in the VCF:
+```bash
+bcftools query -l "$VCF"
+```
+Assume it prints:
+1. `240702-hiPSC-wt`
+2. `240702-hiPSC-O2ko-O8`
+
+Then split the AF field accordingly:
+```bash
+awk 'BEGIN{FS=OFS="\t"}
+NR==1 {print $0,"CLONE_AF","WT_AF"; next}
+{
+  n=split($8,a,",");   # column 8 = SAMPLES_AF
+  clone_af=(n>=1 ? a[1] : ".");
+  wt_af=(n>=2 ? a[2] : ".");
+  print $0,clone_af,wt_af
+}' "analysis/tables/${PAIR}.variant_level.tsv" \
+> "analysis/tables/${PAIR}.variant_level.with_af.tsv"
+```
+
+Quick check:
+```bash
+head -5 "analysis/tables/${PAIR}.variant_level.with_af.tsv"
+```
+
+
+**One more quick check (worth doing):**
+Make sure %AF is actually meaningful for your Mutect2 annotated VCF and not empty in lots of rows.
+```bash
+cut -f8 "analysis/tables/${PAIR}.variant_level.tsv" | sed -n '1,10p'
+```
+
+If you see lots of . or empty values, we can switch to extracting from:
+- %AD
+- %AF from a specific sample with bcftools query -s
+- or parse FORMAT fields directly from the original Mutect2 VCF and join by VARIANT_KEY
+
+But if %AF is populated, you are in good shape.
+
+
+
+## 9. Build the core burden summary (the thing you actually care about)
+
+For each clone-vs-WT pair, compute:
+- total variants
+- total SNVs
+- total indels
+- C>T count
+- optional G>A count (strand complement)
+- CBE_signature_count = C>T + G>A
+- fraction CBE-like among SNVs
+- VAF summary stats (median, distribution)
+- callable bases (from mosdepth)
+- normalized burden (per callable Gb)
+
+You already have the callable-base script and mosdepth outputs in mind, so this is the right time to run it.
+
+
+#### A. Define the burden metrics clearly
+
+For each clone-vs-WT pair, compute at minimum:
+
+**Raw counts**
+- `n_total`
+- `n_snv`
+- `n_indel`
+- `n_ct` (C>T)
+- `n_ga` (G>A, strand complement often relevant for CBE)
+- `n_cbe_signature = n_ct + n_ga`
+- `frac_cbe_among_snv = n_cbe_signature / n_snv`
+
+**VAF metrics (clone sample)**
+- `vaf_median`
+- `vaf_mean`
+- `vaf_p10`, `vaf_p90` (optional)
+- `vaf_n_nonmissing`
+
+Normalized burden
+- `callable_bases`
+- `callable_Gb = callable_bases / 1e9`
+- `snv_per_callable_Gb`
+- `indel_per_callable_Gb`
+- `cbe_sig_per_callable_Gb`
+
+**Optional annotation-derived**
+- `n_clinvar_hit`
+- `n_cosmic_hit`
+- `n_protein_altering` (e.g., missense/frameshift/stop gained/splice)
+
+#### B. Create a burden summary from the variant-level TSV
+
+Here is a working Python script you can add as `scripts/build_burden_summary.py`.
+```python
+#!/usr/bin/env python3
+import argparse
+import csv
+import math
+import statistics
+from pathlib import Path
+
+def parse_float(x):
+    try:
+        if x in (None, "", ".", "NA"):
+            return None
+        return float(x)
+    except Exception:
+        return None
+
+def quantile(vals, q):
+    if not vals:
+        return None
+    vals = sorted(vals)
+    if len(vals) == 1:
+        return vals[0]
+    pos = (len(vals)-1) * q
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    if lo == hi:
+        return vals[int(pos)]
+    return vals[lo] + (vals[hi]-vals[lo]) * (pos-lo)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--in-tsv", required=True, help="Variant-level TSV (one row per variant)")
+    ap.add_argument("--pair", required=True)
+    ap.add_argument("--callable-bases-tsv", required=False,
+                    help="TSV with at least columns: pair,callable_bases OR sample,callable_bases")
+    ap.add_argument("--clone-af-col", default="CLONE_AF", help="Column containing clone AF")
+    ap.add_argument("--out-tsv", required=True)
+    args = ap.parse_args()
+
+    in_path = Path(args.in_tsv)
+
+    rows = []
+    with in_path.open() as fh:
+        reader = csv.DictReader(fh, delimiter="\t")
+        for r in reader:
+            rows.append(r)
+
+    n_total = len(rows)
+    n_snv = 0
+    n_indel = 0
+    n_ct = 0
+    n_ga = 0
+    n_clinvar = 0
+    n_cosmic = 0
+    n_protein_altering = 0
+    afs = []
+
+    protein_terms = {
+        "missense_variant", "frameshift_variant", "stop_gained",
+        "stop_lost", "start_lost", "splice_acceptor_variant",
+        "splice_donor_variant", "inframe_insertion", "inframe_deletion",
+        "protein_altering_variant"
+    }
+
+    for r in rows:
+        ref = r.get("REF", "")
+        alt = r.get("ALT", "")
+        csq = (r.get("Consequence") or "").strip()
+        clin = (r.get("ClinVar_CLNSIG") or ".").strip()
+        cosmic_gs = (r.get("COSMIC_GS_GENE") or ".").strip()
+        cosmic_ts = (r.get("COSMIC_TS_GENE") or ".").strip()
+
+        # Variant type
+        if len(ref) == 1 and len(alt) == 1 and "," not in alt:
+            n_snv += 1
+            sub = f"{ref}>{alt}"
+            if sub == "C>T":
+                n_ct += 1
+            if sub == "G>A":
+                n_ga += 1
+        else:
+            n_indel += 1
+
+        # ClinVar/COSMIC hit flags
+        if clin not in ("", ".", "NA"):
+            n_clinvar += 1
+        if (cosmic_gs not in ("", ".", "NA")) or (cosmic_ts not in ("", ".", "NA")):
+            n_cosmic += 1
+
+        # Consequence may be ampersand-separated
+        csq_terms = set([x for x in csq.replace(",", "&").split("&") if x])
+        if csq_terms & protein_terms:
+            n_protein_altering += 1
+
+        # AF
+        af = parse_float(r.get(args.clone_af_col))
+        if af is not None:
+            afs.append(af)
+
+    n_cbe_signature = n_ct + n_ga
+    frac_cbe_among_snv = (n_cbe_signature / n_snv) if n_snv else None
+
+    callable_bases = None
+    if args.callable_bases_tsv:
+        with open(args.callable_bases_tsv) as fh:
+            reader = csv.DictReader(fh, delimiter="\t")
+            for r in reader:
+                key = r.get("pair") or r.get("sample")
+                if key == args.pair:
+                    try:
+                        callable_bases = int(float(r["callable_bases"]))
+                    except Exception:
+                        callable_bases = None
+                    break
+
+    callable_gb = (callable_bases / 1e9) if callable_bases else None
+    snv_per_gb = (n_snv / callable_gb) if callable_gb else None
+    indel_per_gb = (n_indel / callable_gb) if callable_gb else None
+    cbe_per_gb = (n_cbe_signature / callable_gb) if callable_gb else None
+
+    out = {
+        "pair": args.pair,
+        "n_total": n_total,
+        "n_snv": n_snv,
+        "n_indel": n_indel,
+        "n_ct": n_ct,
+        "n_ga": n_ga,
+        "n_cbe_signature": n_cbe_signature,
+        "frac_cbe_among_snv": frac_cbe_among_snv if frac_cbe_among_snv is not None else ".",
+        "n_clinvar_hit": n_clinvar,
+        "n_cosmic_hit": n_cosmic,
+        "n_protein_altering": n_protein_altering,
+        "vaf_n_nonmissing": len(afs),
+        "vaf_mean": (statistics.mean(afs) if afs else "."),
+        "vaf_median": (statistics.median(afs) if afs else "."),
+        "vaf_p10": (quantile(afs, 0.10) if afs else "."),
+        "vaf_p90": (quantile(afs, 0.90) if afs else "."),
+        "callable_bases": callable_bases if callable_bases is not None else ".",
+        "callable_Gb": callable_gb if callable_gb is not None else ".",
+        "snv_per_callable_Gb": snv_per_gb if snv_per_gb is not None else ".",
+        "indel_per_callable_Gb": indel_per_gb if indel_per_gb is not None else ".",
+        "cbe_signature_per_callable_Gb": cbe_per_gb if cbe_per_gb is not None else ".",
+    }
+
+    out_path = Path(args.out_tsv)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(out.keys()), delimiter="\t")
+        writer.writeheader()
+        writer.writerow(out)
+
+if __name__ == "__main__":
+    main()
+```
+
+**Run it (single pair):**
+- Note that we have two files of `callable_bases`, 1. the `dp15`and the more permissive `dp1`which we will use for testing here.
+- Make sure to call the `dp15`in the full analysis run.
+- We now need to transform the `callable_bases_dp1.csv`(and `dp15`) into `.tsv`format.
+
+Make a TSV version the script can read without modification:
+**for dp1:**
+```bash
+python - <<'PY'
+import pandas as pd
+
+inp = "analysis/callable_bases_dp1.csv"
+out = "analysis/tables/callable_bases_dp1.tsv"
+
+df = pd.read_csv(inp)
+df.to_csv(out, sep="\t", index=False)
+print("Wrote:", out)
+print("Columns:", list(df.columns))
+print(df.head())
+PY
+```
+
+**for dp15:**
+```bash
+python - <<'PY'
+import pandas as pd
+
+inp = "analysis/callable_bases_dp15.csv"
+out = "analysis/tables/callable_bases_dp15.tsv"
+
+df = pd.read_csv(inp)
+df.to_csv(out, sep="\t", index=False)
+print("Wrote:", out)
+print("Columns:", list(df.columns))
+print(df.head())
+PY
+```
+
+**Create a pair-keyed callable file that your burden script expects:**
+Since you have two sample rows (clone + WT), you need to decide how to combine them into one denominator for the pair.
+Use the minimum of the two callable bases (approximate intersection).
+This avoids pretending you called variants in bases that were only callable in one of the two samples.
+
+Script: build `analysis/tables/callable_bases.tsv` for the current pair
+
+This:
+- reads the two sample names from the VCF
+- strips `P1_` from them
+- looks up both samples in your callable table
+- writes the **pair-keyed** callable bases (min of clone + WT)
+
+run with the currentl variable set:
+```bash
+export VCF="$VCF"
+export PAIR="$PAIR"
+```
+
+1. **for `dp15`**:
+```bash
+python - <<'PY'
+import pandas as pd
+import subprocess
+import os, sys
+
+VCF = os.environ.get("VCF")
+PAIR = os.environ.get("PAIR")
+CALLABLE_TSV = "analysis/tables/callable_bases_dp15.tsv"
+OUT = "analysis/tables/callable_bases_dp15.tsv"
+
+if not VCF or not PAIR:
+    raise SystemExit("Set env vars VCF and PAIR first")
+
+# Get sample names from VCF header
+samples = subprocess.check_output(["bcftools", "query", "-l", VCF], text=True).strip().splitlines()
+if len(samples) < 2:
+    raise SystemExit(f"Expected 2 samples in VCF, got: {samples}")
+
+clone_vcf = samples[0]
+wt_vcf = samples[1]
+
+# Strip patient prefix to match callable table naming (your callable names don't have P1_)
+def strip_prefix(s):
+    return s.replace("P1_", "", 1)
+
+clone = strip_prefix(clone_vcf)
+wt = strip_prefix(wt_vcf)
+
+df = pd.read_csv(CALLABLE_TSV, sep="\t")
+if "sample" not in df.columns or "callable_bases" not in df.columns:
+    raise SystemExit(f"Callable TSV must have columns sample, callable_bases. Found: {list(df.columns)}")
+
+m = dict(zip(df["sample"].astype(str), df["callable_bases"]))
+if clone not in m:
+    raise SystemExit(f"Clone sample '{clone}' not found in {CALLABLE_TSV}. Available: {list(m)[:5]} ...")
+if wt not in m:
+    raise SystemExit(f"WT sample '{wt}' not found in {CALLABLE_TSV}. Available: {list(m)[:5]} ...")
+
+clone_cb = int(m[clone])
+wt_cb = int(m[wt])
+
+pair_cb = min(clone_cb, wt_cb)   # conservative approximation of intersection
+out = pd.DataFrame([{"pair": PAIR, "callable_bases": pair_cb,
+                     "clone_sample": clone_vcf, "wt_sample": wt_vcf,
+                     "clone_callable_bases": clone_cb, "wt_callable_bases": wt_cb}])
+
+out.to_csv(OUT, sep="\t", index=False)
+print(out)
+PY
+```
+
+2. **for `dp1`**:
+```bash
+python - <<'PY'
+import pandas as pd
+import subprocess
+import os, sys
+
+VCF = os.environ.get("VCF")
+PAIR = os.environ.get("PAIR")
+CALLABLE_TSV = "analysis/tables/callable_bases_dp1.tsv"
+OUT = "analysis/tables/callable_bases_dp1.tsv"
+
+if not VCF or not PAIR:
+    raise SystemExit("Set env vars VCF and PAIR first")
+
+# Get sample names from VCF header
+samples = subprocess.check_output(["bcftools", "query", "-l", VCF], text=True).strip().splitlines()
+if len(samples) < 2:
+    raise SystemExit(f"Expected 2 samples in VCF, got: {samples}")
+
+clone_vcf = samples[0]
+wt_vcf = samples[1]
+
+# Strip patient prefix to match callable table naming (your callable names don't have P1_)
+def strip_prefix(s):
+    return s.replace("P1_", "", 1)
+
+clone = strip_prefix(clone_vcf)
+wt = strip_prefix(wt_vcf)
+
+df = pd.read_csv(CALLABLE_TSV, sep="\t")
+if "sample" not in df.columns or "callable_bases" not in df.columns:
+    raise SystemExit(f"Callable TSV must have columns sample, callable_bases. Found: {list(df.columns)}")
+
+m = dict(zip(df["sample"].astype(str), df["callable_bases"]))
+if clone not in m:
+    raise SystemExit(f"Clone sample '{clone}' not found in {CALLABLE_TSV}. Available: {list(m)[:5]} ...")
+if wt not in m:
+    raise SystemExit(f"WT sample '{wt}' not found in {CALLABLE_TSV}. Available: {list(m)[:5]} ...")
+
+clone_cb = int(m[clone])
+wt_cb = int(m[wt])
+
+pair_cb = min(clone_cb, wt_cb)   # conservative approximation of intersection
+out = pd.DataFrame([{"pair": PAIR, "callable_bases": pair_cb,
+                     "clone_sample": clone_vcf, "wt_sample": wt_vcf,
+                     "clone_callable_bases": clone_cb, "wt_callable_bases": wt_cb}])
+
+out.to_csv(OUT, sep="\t", index=False)
+print(out)
+PY
+```
+
+
+Make sure to replace the `dp1`file with `dp15`for the complete analysis:
+```bash
+python scripts/build_burden_summary.py \
+  --in-tsv analysis/tables/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.variant_level.with_af.tsv \
+  --pair "$PAIR" \
+  --callable-bases-tsv analysis/tables/callable_bases_dp1.tsv \
+  --clone-af-col CLONE_AF \
+  --out-tsv "analysis/tables/${PAIR}.burden_summary.tsv"
+```
+
+#### C. Build a cohort summary across pairs
+Once you have one summary per pair, concatenate them:
+```bash
+python - <<'PY'
+import glob, pandas as pd
+files = sorted(glob.glob("analysis/tables/*.burden_summary.tsv"))
+dfs = [pd.read_csv(f, sep="\t") for f in files]
+if dfs:
+    out = pd.concat(dfs, ignore_index=True)
+    out.to_csv("analysis/tables/cohort_burden_summary.tsv", sep="\t", index=False)
+    print(out)
+else:
+    print("No burden summaries found")
+PY
+```
+
+
+## 10. Generate the observed off-target track (Mutect2 calls restricted to predicted sites)
+see further below for details on this
+This is where your Cas-OFFinder work becomes useful instead of decorative.
+
+1. Predicted sites
+- Convert all Cas-OFFinder outputs to BED (you already did)
+- Apply your plotting subset filters (≤2 mismatches, DNA/X bulges, etc.)
+- Merge to predict_off.bed
+
+2. Observed variants from Mutect2
+- Convert filtered Mutect2 VCF to BED/TSV, then intersect with predicted sites.
+
+Example (variant BED):
+```bash
+bcftools view -f PASS <mutect2.filtered.vcf.gz> \
+  | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\n' \
+  | awk 'BEGIN{OFS="\t"}{
+      start=$2-1; end=$2;
+      if(length($3)>1 || length($4)>1){ end=$2+length($3)-1 }  # rough indel span
+      print $1,start,end,$3,$4
+    }' > analysis/circos/obs_off_raw.bed
+```
+
+#### Convert observed Mutect2 calls to a BED/TSV with a stable variant key:
+
+Use the Mutect2 filtered VCF for the same pair (not the annotated VCF, unless you prefer one source for everything).
+```bash
+MUTECT_VCF=$(find results_smoke_kim/variant_calling/mutect2/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/ -name 240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered.vcf.gz | head -1)
+# If not found, point directly to the file.
+```
+
+Create an observed variant TSV (good for joins) and BED (good for intersections):
+```bash
+mkdir -p analysis/circos
+
+# TSV: observed variants
+{
+  printf "chr\tpos\tref\talt\tvariant_key\tclass\tsubstitution\n"
+  bcftools view -f PASS "$MUTECT_VCF" \
+    | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\n' \
+    | awk 'BEGIN{OFS="\t"}{
+        key=$1 ":" $2 ":" $3 ":" $4;
+        cls=(length($3)==1 && length($4)==1 && $4 !~ /,/) ? "SNV" : "INDEL";
+        subst=(cls=="SNV") ? $3 ">" $4 : ".";
+        print $1,$2,$3,$4,key,cls,subst
+      }'
+} > "analysis/circos/${PAIR}.obs_variants.tsv"
+
+# BED (0-based, half-open), anchored at POS for both SNVs + indels
+awk 'BEGIN{FS=OFS="\t"} NR>1{
+  chr=$1; pos=$2+0; ref=$3; alt=$4; key=$5; cls=$6; subst=$7;
+  start=pos-1;
+  end=pos;
+  print chr,start,end,key,cls,subst
+}' "analysis/circos/${PAIR}.obs_variants.tsv" \
+> "analysis/circos/${PAIR}.obs_variants.bed"
+```
+
+Why anchor indels at POS instead of spanning REF length?
+
+Because for this track you mostly care about location, not exact event span, and VCF indel representation can be messy. You can always build a separate indel-span BED later if needed.
+
+
+
+#### Intersect observed variants with predicted off-target windows
+```bash
+bedtools intersect \
+  -wa -wb \
+  -a "analysis/circos/${PAIR}.obs_variants.bed" \
+  -b analysis/circos/predict_off.bed \
+  > "analysis/circos/${PAIR}.obs_variants.in_predicted.tsv"
+```
+This gives you the “observed edits at predicted off-target loci” layer for the Kim-style figure and a much cleaner burden subset.
+
+#### Turn this into a clean plotting TSV
+```bash
+{
+  printf "sample\tchr\tpos\tref\talt\tvariant_key\tclass\tsubstitution\tpred_chr\tpred_start\tpred_end\tis_cbe_like\n"
+  awk 'BEGIN{FS=OFS="\t"}
+    NR==FNR {  # load observed TSV into map by key
+      if (NR==1) next;
+      key=$5;
+      obs[key]=$0;
+      next
+    }
+    {
+      key=$4;        # from observed BED part
+      split(obs[key], a, "\t");
+      # a: chr,pos,ref,alt,key,class,sub
+      cbe=((a[7]=="C>T" || a[7]=="G>A") ? 1 : 0);
+      print "'"$PAIR"'", a[1],a[2],a[3],a[4],a[5],a[6],a[7], $7,$8,$9,cbe
+    }' "analysis/circos/${PAIR}.obs_variants.tsv" "analysis/circos/${PAIR}.obs_variants.in_predicted.tsv"
+} > "analysis/circlize_inputs/${PAIR}.obs_offtarget_predicted.tsv"
+```
+That file is your observed off-target track input.
+
+#### Optional summary metrics you probably want
+
+From the overlap TSV, compute:
+- number of observed variants overlapping predicted sites
+- number of CBE-like (C>T/G>A) overlapping predicted sites
+- fraction of all calls that overlap predicted sites
+- fraction of CBE-like calls that overlap predicted sites
+
+
+Quick one-liner:
+```bash
+awk 'BEGIN{FS=OFS="\t"} NR==1{next}
+{
+  n++;
+  if($12==1) cbe++;
+}
+END{
+  print "n_overlap=" n;
+  print "n_overlap_cbe_like=" cbe;
+}' "analysis/circlize_inputs/${PAIR}.obs_offtarget_predicted.tsv"
+```
+
+## 11. Generate SV and CNV tracks (for the circular plot)
+
+You already planned this. Now actually run it.
+
+#### Input
+
+Manta somatic SV VCF for the same pair:
+```bash
+MANTA_VCF=$(find results_stage3 -name "${PAIR}.manta.somatic_sv.vcf.gz" | head -1)
+echo "$MANTA_VCF"
+```
+Option 1 (recommended): use your parser script
+
+You already have scripts/manta_bnd_to_links.py, which is exactly the right thing.
+
+**SV links (Manta BND)**
+```bash
+python scripts/manta_bnd_to_links.py \
+  --vcf <manta_somatic_sv.vcf.gz> \
+  --out analysis/circlize_inputs/sv_links.tsv \
+  --pass_only
+```
+
+**CNV segments (CNVKit)**
+Extract loss segments from `*.call.cns` into:
+```plain text
+sample  chr  start  end  call
+```
+Keep losses only (or both loss/gain if you want a busier plot and less legibility, which is also a choice).
+
+## 12. Build the circlize inputs and generate the Kim-style plot
+
+By now you should have these:
+- predict_off.tsv
+- obs_edits.cbe.tsv (or all edits)
+- sv_links.tsv
+- cnv_segments.tsv
+- GRCh38.chrom.sizes
+
+Then run your plot_kim_circlize.R.
+
+Start with one clone/pair and make it look right first. Do not batch-generate 30 ugly plots and call it progress.
+
+
+## 13. Do two quick biological sanity checks (seriously)
+
+Before you trust any summary:
+
+**Check 1: mutation spectrum**
+Do you actually see enrichment of expected CBE-like changes (C>T / G>A) in edited clones vs WT background?
+
+**Check 2: VAF distribution**
+Are the VAFs plausible for a clonal/isogenic line and the way you called variants?
+- weird spikes near 0 or 1 can indicate filtering/representation issues
+- clone-specific artifacts often look different from diffuse background noise
+
+These checks save days.
+
+
+## 14. Freeze outputs for reproducibility
+Now that annotation works, lock down the run:
+- keep the params/sarek_annotate_vep_custom.yml that worked
+- note the actual VEP container version (115.2 from your log)
+- record cache version (115)
+- update your full reproducibility README with the path fix (absolute paths / ${projectDir} config-based approach)
+
+This is exactly the kind of detail people forget and then “mysteriously” fail to reproduce later.
+
+
+
+
 
 With VEP + SnpSift annotation, your downstream can additionally read:
 
@@ -380,14 +1284,10 @@ VEP’s CSQ (or equivalent) consequence fields (gene, consequence, impact, etc.)
 SnpSift-added INFO tags like ClinVar_CLNSIG, COSMIC_COSMIC_ID (prefix depends on your CSV prefix column).
 
 So you’d typically add:
-
-“count variants that hit coding exons”
-
-“count variants flagged Pathogenic/Likely_pathogenic in ClinVar”
-
-“count variants present in COSMIC”
-
-“restrict to high-confidence + exonic + not-in-ClinVar benign” (whatever your paper needs)
+- “count variants that hit coding exons”
+- “count variants flagged Pathogenic/Likely_pathogenic in ClinVar”
+- “count variants present in COSMIC”
+- “restrict to high-confidence + exonic + not-in-ClinVar benign” (whatever your paper needs)
 
 
 # Stage 0: sanity check that Sarek runs at all (test profile)
@@ -866,7 +1766,7 @@ If you find something like Homo_sapiens_assembly38.fasta.fai, create chrom sizes
 ```bash
 mkdir -p resources
 cut -f1,2 /path/to/Homo_sapiens_assembly38.fasta.fai > resources/GRCh38.chrom.sizes
-```
+```                 
 
 ### Add a script to compute callable bases
 Create `scripts/callable_bases_from_mosdepth.py`:
@@ -1783,6 +2683,8 @@ if __name__ == "__main__":
 
 **2) Run it once per gRNA output** (raw Cas-OFFinder TSV)
 Example with three raw outputs:
+***Note: for the sKO and dKO we don't need to look at the `TPC1 OT`sites!***
+
 ```bash
 mkdir -p analysis/casoffinder_bed
 
@@ -1801,6 +2703,24 @@ Only use `--pos-is-one-based` if you’re dealing with some web-exported/modifie
 
 
 **3) Combine raw outputs first, then merge**
+
+Note: make sure `bedtools`is installed:
+```bash
+bedtools --version
+```
+
+Install (on macOS):
+```bash
+brew install bedtools
+```
+
+Helix: 
+```bash
+module avail bedtools
+module load bedtools
+bedtools --version
+```
+
 ```bash
 mkdir -p analysis/circos
 
@@ -1812,6 +2732,15 @@ cat analysis/casoffinder_bed/*.plot.bed \
 ```
 That `analysis/circos/predict_off.bed` is your single Kim-style “Predict Off” track.
 
+Optional: add a ±window around predicted cut/edit positions
+```bash
+bedtools slop -i analysis/circos/predict_off.bed \
+  -g resources/GRCh38.chrom.sizes \
+  -b 50 \
+  > analysis/circos/predict_off.slop50.bed
+```
+
+Use whichever makes sense biologically and visually. Just document it.
 
 **4) Observed off-target SNVs/indels track (Mutect2)**
 For each tumor-vs-normal pair, make an observed BED, then restrict to predicted sites (or predicted ±W bp window) so the plot doesn’t turn into a solid ring.
@@ -2354,7 +3283,7 @@ python scripts/mutect2_vcf_to_tiles.py \
 # python ... --color green ...
 
 # 3) SV links (Manta)
-python scripts/manta_to_links.py \
+python scripts/circos/manta_to_links.py \
   --vcf "$OUT/variant_calling/manta/$PAIR/$PAIR.manta.somatic_sv.vcf.gz" \
   --outfile circos/data/sv.links.txt \
   --color grey --pass_only

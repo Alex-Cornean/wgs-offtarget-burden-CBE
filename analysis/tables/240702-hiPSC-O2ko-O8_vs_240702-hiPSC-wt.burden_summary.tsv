@@ -1,0 +1,2 @@
+pair	n_total	n_snv	n_indel	n_ct	n_ga	n_cbe_signature	frac_cbe_among_snv	n_clinvar_hit	n_cosmic_hit	n_protein_altering	vaf_n_nonmissing	vaf_mean	vaf_median	vaf_p10	vaf_p90	callable_bases	callable_Gb	snv_per_callable_Gb	indel_per_callable_Gb	cbe_signature_per_callable_Gb
+240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt	187	167	20	14	23	37	0.2215568862275449	0	0	0	6	0.11366666666666667	0.0745	0.0445	0.222	397221997	0.397221997	420.41981879467767	50.34967889756619	93.14690596049745

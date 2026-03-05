@@ -1,0 +1,24 @@
+input: "samplesheets/annotate_mutect2_vcfs.csv"
+outdir: "results_smoke_annotated"
+genome: "GATK.GRCh38"
+
+# Annotation-only mode
+step: "annotate"
+
+# Only VEP here (snpsift is not a valid --tools option in Sarek 3.7.1)
+tools: "vep"
+
+# VEP cache handling
+download_cache: false
+outdir_cache: "resources/cache"
+vep_cache: "resources/cache/vep_cache"
+vep_species: "homo_sapiens"
+vep_genome: "GRCh38"
+vep_cache_version: 115
+
+# Custom annotations added by VEP itself (exact matching)
+# NOTE: these files must be bgzipped + tabix indexed and contig names must match your Mutect2 VCFs (chr-prefixed).
+vep_custom_args: >
+  --custom file=resources/annotation/clinvar/clinvar.chr.vcf.gz,short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG%CLNREVSTAT%CLNDN%ALLELEID
+  --custom file=resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,short_name=COSMIC_GS,format=vcf,type=exact,coords=0,fields=GENE%LEGACY_ID%HGVSG%HGVSC%HGVSP%GENOME_SCREEN_SAMPLE_COUNT
+  --custom file=resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,short_name=COSMIC_TS,format=vcf,type=exact,coords=0,fields=GENE%LEGACY_ID%HGVSG%HGVSC%HGVSP%TARGETED_SCREEN_SAMPLE_COUNT

@@ -1,0 +1,2 @@
+patient,sample,vcf
+pairs,240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt,results_smoke_mutect2/variant_calling/mutect2/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt/240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt.mutect2.filtered.vcf.gz
