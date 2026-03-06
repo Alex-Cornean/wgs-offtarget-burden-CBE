@@ -127,3 +127,12 @@ venv/
 .env
 .mypy_cache/
 .pytest_cache/
+
+############################
+# Cluster-specific configs (local only, never commit)
+############################
+docs/protocols/HELIX_CLUSTER.md
+conf/helix.config
+conf/*_local.config
+*_local.yml
+*_local.yaml
