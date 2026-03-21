@@ -71,7 +71,7 @@ temp/
 *.g.vcf.gz
 *.g.vcf.gz.tbi
 
-*.bed
+# *.bed — not globally ignored; BED files in analysis/ are committed
 *.bed.gz
 *.bed.gz.tbi
 
@@ -129,10 +129,15 @@ venv/
 .pytest_cache/
 
 ############################
-# Cluster-specific configs (local only, never commit)
+# Cluster-specific configs (local overrides only)
 ############################
-docs/protocols/HELIX_CLUSTER.md
-conf/helix.config
 conf/*_local.config
 *_local.yml
 *_local.yaml
+
+############################
+# Large analysis outputs (not committed)
+############################
+analysis/tables/*.variant_level.tsv
+analysis/tables/*.variant_level.with_af.tsv
+null/

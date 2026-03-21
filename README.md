@@ -4,7 +4,7 @@
 [![nf-core/sarek](https://img.shields.io/badge/nf--core-sarek%20v3.7.1-blue.svg)](https://nf-co.re/sarek/3.7.1)
 [![DOI](https://img.shields.io/badge/Reference-Kim%20et%20al.%202025-orange.svg)](https://doi.org/10.1038/s12276-025-01422-3)
 
-A reproducible workflow for quantifying unwanted off-target edits in genome-edited cell lines using whole-genome sequencing.
+A reproducible workflow for quantifying unwanted off-target edits in genome-edited cell lines using whole-genome sequencing, following the approach described in [Kim et al. (2025)](https://doi.org/10.1038/s12276-025-01422-3).
 
 ---
 
@@ -12,16 +12,24 @@ A reproducible workflow for quantifying unwanted off-target edits in genome-edit
 
 This repository provides a wrapper around [nf-core/sarek](https://nf-co.re/sarek) (v3.7.1) to:
 - Compare genome-edited clones against matched controls using **somatic-style variant calling** (Mutect2)
-- Quantify **C→T mutations** and **small indels** characteristic of cytosine base editing (CBE)
+- Quantify **C>T mutations** and **small indels** characteristic of cytosine base editing (CBE)
+- Detect **structural variants** (Manta) and **copy number variants** (CNVKit)
 - Annotate variants with **VEP**, **ClinVar**, and **COSMIC**
-- Predict off-target sites using **Cas-OFFinder**
-- Generate **Kim et al. 2025-style** circular plots integrating SNVs, indels, SVs, and CNVs
+- Predict off-target sites using **Cas-OFFinder** and compute overlap with observed variants
+- Apply **Kim et al. 2025 filtering criteria** (biallelic, DP>=15, alt reads>=5, no germline)
+- Generate **Kim-style circular plots** integrating SNVs, SVs, CNVs, predicted/on-target sites
+- Produce **QC reports** with go/no-go gates and coding variant tables for manual review
 
-### Key Endpoints
-- **SNVs:** Especially C→T (and G→A as strand complement)
-- **Small indels**
-- **Structural variants** (Manta, optional)
-- **Copy number variants** (CNVKit, optional)
+### Cell Lines
+- **O2-ko** (OTUD2 knockout) vs. wild-type
+- **O2T2-dko** (OTUD2/TNFAIP2 double knockout) vs. wild-type
+
+### Guides
+| Guide | Target | On-target site |
+|-------|--------|----------------|
+| g1 (O2-3) | OTUD2 | chr6:44,135,019-44,135,042 |
+| g2 (TPC2) | TPC2 | chr11:69,057,535-69,057,558 |
+| g3 (T2-1) | TNFAIP2 | chr12:113,266,317-113,266,340 |
 
 ---
 
@@ -33,43 +41,63 @@ git clone https://github.com/<your-username>/wgs-offtarget-burden-CBE.git
 cd wgs-offtarget-burden-CBE
 ```
 
-### 2. Run Test Profile
-```bash
-nextflow run nf-core/sarek -r 3.7.1 -profile test,docker --outdir results_test
-```
-
-### 3. Prepare Resources
-- Download Mutect2 resources (gnomAD, PoN)
-- Download ClinVar and COSMIC databases
-- Run Cas-OFFinder predictions
+### 2. Prepare Resources
+- Download Mutect2 resources (gnomAD, PoN) into `resources/gatk_somatic_hg38/`
+- Download ClinVar and COSMIC databases (chr-prefixed) into `resources/annotation/`
+- Run Cas-OFFinder predictions into `resources/casoffinder/`
 
 See [Full Protocol](docs/protocols/FULL_PROTOCOL.md) for detailed instructions.
 
-### 4. Run Analysis
+### 3. Run Pipeline (Local with Docker)
 ```bash
-# Stage 3: Full analysis (Mutect2 + Manta + CNVKit)
-nextflow run nf-core/sarek -r 3.7.1 -profile docker \
-  -c conf/base.config \
-  -params-file params/sarek_full.yml \
-  -resume
+# Variant calling: Mutect2 + Manta + CNVKit
+make stage3
 
-# Annotation with VEP + ClinVar + COSMIC
-nextflow run nf-core/sarek -r 3.7.1 -profile docker \
-  -c conf/base.config \
-  -params-file params/sarek_annotate_vep_custom.yml \
-  -resume
+# Annotation: VEP + ClinVar + COSMIC
+make annotate
+
+# Post-processing: tables, burden, tracks, plot, QC
+make tables burden tracks plot qc
 ```
+
+### 4. Run Pipeline (Helix HPC Cluster)
+```bash
+# Replace <WS_PATH> placeholders with workspace path
+WS_CBE="$(ws_find wgs_cbe)"
+sed -i "s|<WS_PATH>|${WS_CBE}|g" params/sarek_helix.yml params/sarek_helix_annotate.yml samplesheets/helix_full.csv
+
+# Submit variant calling
+sbatch submit_sarek.sh params/sarek_helix.yml
+
+# After completion, submit annotation
+sbatch submit_sarek.sh params/sarek_helix_annotate.yml
+```
+
+---
+
+## Makefile Targets
+
+```
+make help          # Show all targets
+make all           # Full workflow (stage3 -> annotate -> tables -> burden -> tracks -> plot -> qc)
+make stage3        # Run Mutect2 + Manta + CNVKit
+make annotate      # Annotate with VEP + ClinVar + COSMIC
+make tables        # Extract variant tables from annotated VCF
+make burden        # Compute burden summary (per callable Gb)
+make tracks        # Generate all circlize input tracks
+make plot          # Generate Kim-style circular plot
+make qc            # Generate QC summary + coding variants table
+make clean         # Remove analysis outputs (keep pipeline results)
+```
+
+Override the default pair: `make PAIR=240702-hiPSC-O2T2dko-111_vs_240702-hiPSC-wt plot qc`
 
 ---
 
 ## Documentation
 
-📘 **[Full Protocol](docs/protocols/FULL_PROTOCOL.md)** — Complete reproducibility guide including:
-- Resource preparation (gnomAD, PoN, ClinVar, COSMIC, Cas-OFFinder)
-- Pipeline stages (alignment, variant calling, annotation)
-- Post-processing (burden summaries, circlize inputs)
-- Helix cluster deployment
-- Troubleshooting
+- **[Full Protocol](docs/protocols/FULL_PROTOCOL.md)** -- Complete reproducibility guide
+- **[Helix Cluster Guide](docs/protocols/HELIX_CLUSTER.md)** -- HPC deployment with SLURM + Singularity
 
 ---
 
@@ -77,73 +105,66 @@ nextflow run nf-core/sarek -r 3.7.1 -profile docker \
 
 ```
 .
-├── README.md                  # This file (landing page)
-├── docs/protocols/            # Comprehensive protocols
-│   └── FULL_PROTOCOL.md       # Full reproducibility guide
-├── conf/                      # Nextflow configs (local, cluster)
-│   └── base.config            # Local Docker config
-├── params/                    # Pipeline parameter files
-│   ├── sarek_smoke_mutect2.yml
-│   ├── sarek_full.yml
-│   └── sarek_annotate_vep_custom.yml
-├── samplesheets/              # Input samplesheets (not committed if sensitive)
-├── scripts/                   # Post-processing scripts
-│   ├── build_burden_summary.py
-│   ├── casoffinder_to_bed.py
-│   ├── callable_bases_from_mosdepth.py
-│   └── plot_circos_like.py
-├── resources/                 # External resources (NOT committed)
-│   ├── gatk_somatic_hg38/     # gnomAD, PoN
-│   ├── annotation/            # ClinVar, COSMIC
-│   │   ├── clinvar/
-│   │   └── cosmic/
-│   ├── casoffinder/           # Cas-OFFinder outputs
-│   └── GRCh38.chrom.sizes     # Chromosome sizes
-├── analysis/                  # Derived tables/figures (small outputs committed)
-│   ├── tables/
+├── README.md                    # This file
+├── Makefile                     # One-command workflow automation
+├── docs/protocols/              # Comprehensive protocols
+│   ├── FULL_PROTOCOL.md         # Full reproducibility guide
+│   └── HELIX_CLUSTER.md         # Helix cluster deployment
+├── conf/                        # Nextflow configs
+│   ├── base.config              # Local Docker config
+│   └── helix.config             # SLURM + Singularity config
+├── params/                      # Pipeline parameter files
+│   ├── sarek_smoke_kim_circos.yml  # Smoke test (local)
+│   ├── sarek_helix.yml          # Full-depth (Helix)
+│   ├── sarek_annotate_vep_custom.yml  # Annotation (local)
+│   └── sarek_helix_annotate.yml # Annotation (Helix)
+├── submit_sarek.sh              # SLURM batch submission script
+├── samplesheets/                # Input samplesheets
+├── scripts/                     # Post-processing scripts
+│   ├── build_burden_summary.py  # Burden summary (SNVs, indels, C>T)
+│   ├── build_qc_report.py       # QC summary + coding variants table
+│   ├── compute_overlap_stats.py # Overlap with predicted off-targets
+│   ├── casoffinder_to_bed.py    # Cas-OFFinder output to BED
+│   ├── callable_bases_from_mosdepth.py  # Callable bases (mosdepth)
+│   ├── cnvkit_to_segments.py    # CNVKit to circlize segments
 │   ├── circos/
-│   └── figures/
-├── results_*/                 # Pipeline outputs (NOT committed)
-└── work/                      # Nextflow work directory (NOT committed)
+│   │   └── manta_to_links.py    # Manta BND to circlize links
+│   └── plot_kim_circlize.R      # Kim-style circular genome plot
+├── analysis/                    # Derived tables/figures
+│   ├── tables/                  # Variant tables, burden, QC
+│   ├── circos/                  # Predicted/observed BED, on-target sites
+│   ├── circlize_inputs/         # SV links, CNV segments
+│   └── figures/                 # Circos PDFs
+├── resources/                   # External resources (NOT committed)
+└── results_*/                   # Pipeline outputs (NOT committed)
 ```
 
 ---
 
 ## Key Features
 
-### ✅ Completed
-- ✅ **Mutect2 variant calling** (clone vs. control, tumor/normal mode)
-- ✅ **VEP annotation** with ClinVar and COSMIC custom fields
-- ✅ **Burden summaries:** SNVs, indels, C→T counts, normalized by callable genome
-- ✅ **Cas-OFFinder predictions:** Off-target site identification
-- ✅ **Overlap analysis:** Observed variants at predicted off-target sites
-- ✅ **Local smoke tests** (downsampled data) working
-
-### 🚧 In Progress
-- 🚧 **SV links track** (Manta BND events)
-- 🚧 **CNV segments track** (CNVKit loss/gain regions)
-- 🚧 **Kim-style circular plots** (R/circlize)
-- 🚧 **Full-depth cluster deployment** (Helix HPC)
-- 🚧 **Makefile automation** (one-command runs)
+- **Mutect2 variant calling** (clone vs. control, tumor/normal mode)
+- **Manta SV calling** and **CNVKit CNV calling**
+- **VEP annotation** with ClinVar and COSMIC custom fields
+- **Kim et al. 2025 filtering**: biallelic, tumor DP>=15, tumor alt reads>=5, no germline contamination
+- **Burden summaries**: SNVs, indels, C>T/G>A counts, normalized per callable Gb
+- **Cas-OFFinder predictions**: off-target site identification with overlap analysis
+- **Kim-style circular plots** (R/circlize): predicted windows, observed variants, CNVs, SVs, on-target markers
+- **QC reports**: CBE signature fraction, impact breakdown, ClinVar hits, coding variant table
+- **Makefile automation**: one-command runs for the full workflow
+- **Helix cluster deployment**: SLURM + Singularity configs, batch submission
 
 ---
 
 ## Requirements
 
 ### Software
-- **Nextflow** (≥22.10.0)
-- **Docker** (local) or **Apptainer/Singularity** (HPC)
+- **Nextflow** (>=22.10.0)
+- **Docker** (local) or **Singularity** (HPC)
 - **Java** (required by Nextflow)
-
-### Optional Tools
-```bash
-# macOS (via Homebrew)
-brew install seqtk htslib bcftools bedtools
-
-# Python environment
-conda env create -f envs/analysis.yml
-conda activate wgs-offtarget
-```
+- **R** with `circlize`, `RColorBrewer`, `optparse` packages
+- **Python 3** (standard library only)
+- **bcftools**, **bedtools**, **htslib** (tabix/bgzip)
 
 ---
 
@@ -167,12 +188,6 @@ conda activate wgs-offtarget
 ## License
 
 MIT License (see [LICENSE](LICENSE))
-
----
-
-## Contact
-
-For questions or issues, please open an [issue](https://github.com/<your-username>/wgs-offtarget-burden-CBE/issues).
 
 ---
 

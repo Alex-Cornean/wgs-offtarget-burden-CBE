@@ -29,7 +29,8 @@ option_list <- list(
   make_option(c("--cnv-segments"), type = "character", default = NULL, help = "CNV segments TSV (chr, start, end, call, log2)"),
   make_option(c("--out"), type = "character", help = "Output PDF path"),
   make_option(c("--width"), type = "numeric", default = 10, help = "PDF width in inches (default: 10)"),
-  make_option(c("--height"), type = "numeric", default = 10, help = "PDF height in inches (default: 10)")
+  make_option(c("--height"), type = "numeric", default = 10, help = "PDF height in inches (default: 10)"),
+  make_option(c("--on-targets"), type = "character", default = NULL, help = "On-target sites BED (chr, start, end, guide, mismatches, strand)")
 )
 
 opt_parser <- OptionParser(option_list = option_list)
@@ -55,11 +56,23 @@ chrom_sizes <- chrom_sizes[order(match(chrom_sizes$chr, canonical)), ]
 
 cat(sprintf("  Chromosomes: %d canonical\n", nrow(chrom_sizes)))
 
-# Load predicted off-target sites
-predicted <- read.table(opt$predicted, header = FALSE, sep = "\t", stringsAsFactors = FALSE)
-colnames(predicted) <- c("chr", "start", "end")
+# Load predicted off-target sites (BED with optional guide column)
+predicted <- read.table(opt$predicted, header = FALSE, sep = "\t", stringsAsFactors = FALSE,
+                        col.names = c("chr", "start", "end", "guide", "V5", "V6")[1:max(3, ncol(
+                          read.table(opt$predicted, header = FALSE, sep = "\t", nrows = 1)))])
 predicted <- predicted[predicted$chr %in% canonical, ]
-cat(sprintf("  Predicted sites: %d\n", nrow(predicted)))
+
+# Map guide IDs to display names
+guide_labels <- c(g1 = "O2-3", g3 = "T2-1")
+if ("guide" %in% colnames(predicted)) {
+  predicted$guide_label <- ifelse(predicted$guide %in% names(guide_labels),
+                                  guide_labels[predicted$guide], predicted$guide)
+} else {
+  predicted$guide <- "unknown"
+  predicted$guide_label <- "unknown"
+}
+cat(sprintf("  Predicted sites: %d (guides: %s)\n", nrow(predicted),
+            paste(unique(predicted$guide_label), collapse = ", ")))
 
 # Load observed variants at predicted sites
 observed <- read.table(opt$observed, header = TRUE, sep = "\t", stringsAsFactors = FALSE)
@@ -82,6 +95,19 @@ if (!is.null(opt$`sv-links`) && file.exists(opt$`sv-links`)) {
   # Expected: chr1, pos1, chr2, pos2, sv_type
   sv_links <- sv_links[sv_links$chr1 %in% canonical & sv_links$chr2 %in% canonical, ]
   cat(sprintf("  SV links: %d\n", nrow(sv_links)))
+}
+
+# Load on-target sites (optional)
+on_targets <- NULL
+on_target_guide_labels <- c(g1 = "O2-3", g2 = "TPC2", g3 = "T2-1")
+if (!is.null(opt$`on-targets`) && file.exists(opt$`on-targets`)) {
+  on_targets <- read.table(opt$`on-targets`, header = FALSE, sep = "\t", stringsAsFactors = FALSE,
+                           col.names = c("chr", "start", "end", "guide", "mismatches", "strand"))
+  on_targets <- on_targets[on_targets$chr %in% canonical, ]
+  on_targets$guide_label <- ifelse(on_targets$guide %in% names(on_target_guide_labels),
+                                   on_target_guide_labels[on_targets$guide], on_targets$guide)
+  cat(sprintf("  On-target sites: %d (guides: %s)\n", nrow(on_targets),
+              paste(on_targets$guide_label, collapse = ", ")))
 }
 
 # Load CNV segments (optional)
@@ -107,8 +133,9 @@ circos.par(
   cell.padding = c(0.02, 0, 0.02, 0)
 )
 
-# Initialize plot with chromosome sizes
-circos.genomicInitialize(chrom_sizes, plotType = NULL)
+# Initialize plot with chromosome sizes (circlize expects chr, start, end)
+chrom_bed <- data.frame(chr = chrom_sizes$chr, start = 0, end = chrom_sizes$length)
+circos.genomicInitialize(chrom_bed, plotType = NULL)
 
 # Track 1: Ideogram (chromosome bands)
 circos.track(
@@ -125,37 +152,74 @@ circos.track(
   bg.border = NA
 )
 
-# Track 2: Predicted off-target windows (outer track)
+# On-target site markers on ideogram track (red triangles + labels)
+if (!is.null(on_targets) && nrow(on_targets) > 0) {
+  for (i in 1:nrow(on_targets)) {
+    ot <- on_targets[i, ]
+    midpoint <- (ot$start + ot$end) / 2
+    # Draw red filled downward-pointing triangle (pch=25) on the ideogram track (track 1)
+    circos.points(midpoint, 0.5, sector.index = ot$chr, track.index = 1,
+                  pch = 25, cex = 1.4, col = "red", bg = "red")
+    # Add guide name label just outside the triangle
+    circos.text(midpoint, -0.3, labels = ot$guide_label, sector.index = ot$chr,
+                track.index = 1, cex = 0.6, col = "red", adj = c(0.5, 1),
+                facing = "bending.outside", niceFacing = TRUE)
+  }
+}
+
+# Track 2: Predicted off-target windows (outer track), colored by guide
 if (nrow(predicted) > 0) {
+  # Guide color palette
+  guide_colors <- c("O2-3" = "darkorange", "T2-1" = "mediumpurple3")
+  guide_borders <- c("O2-3" = "darkorange3", "T2-1" = "purple4")
+
+  pred_df <- data.frame(chr = predicted$chr, start = predicted$start, end = predicted$end, value = 1)
+  pred_cols <- ifelse(predicted$guide_label %in% names(guide_colors),
+                      guide_colors[predicted$guide_label], "grey50")
+  pred_borders <- ifelse(predicted$guide_label %in% names(guide_borders),
+                         guide_borders[predicted$guide_label], "grey30")
+
   circos.genomicTrack(
-    predicted,
+    pred_df,
     ylim = c(0, 1),
     panel.fun = function(region, value, ...) {
-      circos.genomicRect(region, value, col = "grey70", border = NA, ...)
+      idx <- which(pred_df$chr == CELL_META$sector.index &
+                   pred_df$start >= CELL_META$xlim[1] &
+                   pred_df$end <= CELL_META$xlim[2])
+      if (length(idx) > 0) {
+        circos.genomicRect(region, value, ytop = 1, ybottom = 0,
+                           col = adjustcolor(pred_cols[idx], alpha.f = 0.7),
+                           border = pred_borders[idx], ...)
+      }
     },
-    track.height = 0.08,
-    bg.col = "grey95",
+    track.height = 0.10,
+    bg.col = "white",
     bg.border = "grey80"
   )
 }
 
-# Track 3: Observed variants at predicted sites
+# Track 3: Observed variants
 if (nrow(observed) > 0) {
   obs_df <- data.frame(
     chr = observed$chr,
-    start = observed$pos - 1,  # 0-based for circlize
+    start = observed$pos - 1,
     end = observed$pos,
     is_cbe = observed$is_cbe_like
   )
 
   # Color: C>T/G>A = red, others = blue
-  obs_df$color <- ifelse(obs_df$is_cbe == 1, "red3", "steelblue")
+  obs_colors <- ifelse(obs_df$is_cbe == 1, "red3", "steelblue")
 
   circos.genomicTrack(
-    obs_df[, c("chr", "start", "end")],
+    obs_df,
     ylim = c(0, 1),
     panel.fun = function(region, value, ...) {
-      circos.genomicPoints(region, value, pch = 16, cex = 0.4, col = obs_df$color, ...)
+      idx <- which(obs_df$chr == CELL_META$sector.index &
+                   obs_df$start >= CELL_META$xlim[1] &
+                   obs_df$end <= CELL_META$xlim[2])
+      if (length(idx) > 0) {
+        circos.genomicPoints(region, value, pch = 16, cex = 0.6, col = obs_colors[idx], ...)
+      }
     },
     track.height = 0.10,
     bg.col = "white",
@@ -173,15 +237,20 @@ if (!is.null(cnv_segments) && nrow(cnv_segments) > 0) {
   )
 
   # Color by call: loss = blue, gain = red
-  cnv_df$color <- ifelse(cnv_segments$call == "loss", "blue3", "red3")
+  cnv_colors <- ifelse(cnv_segments$call == "loss", "blue3", "red3")
 
   circos.genomicTrack(
-    cnv_df[, c("chr", "start", "end")],
-    ylim = c(-2, 2),  # log2 scale
+    cnv_df,
+    ylim = c(-2, 2),
     panel.fun = function(region, value, ...) {
-      circos.genomicRect(region, value,
-                         ytop = cnv_df$log2, ybottom = 0,
-                         col = cnv_df$color, border = NA, ...)
+      idx <- which(cnv_df$chr == CELL_META$sector.index &
+                   cnv_df$start >= CELL_META$xlim[1] &
+                   cnv_df$end <= CELL_META$xlim[2])
+      if (length(idx) > 0) {
+        circos.genomicRect(region, value,
+                           ytop = value[[1]], ybottom = 0,
+                           col = cnv_colors[idx], border = NA, ...)
+      }
     },
     track.height = 0.12,
     bg.col = "grey98",
@@ -211,11 +280,31 @@ title(main = sprintf("Kim-style Circos Plot: %s", opt$pair),
       cex.main = 1.2, font.main = 2)
 
 # Add legend
+legend_labels <- c("Predicted O2-3 (g1)", "Predicted T2-1 (g3)",
+                   "Observed C>T/G>A", "Observed other",
+                   "CNV loss", "CNV gain", "SV link")
+legend_cols <- c("darkorange", "mediumpurple3",
+                 "red3", "steelblue",
+                 "blue3", "red3", "darkgreen")
+legend_pch <- c(15, 15, 16, 16, 15, 15, NA)
+legend_lty <- c(NA, NA, NA, NA, NA, NA, 1)
+legend_pt_bg <- c(NA, NA, NA, NA, NA, NA, NA)
+
+# Add on-target entry to legend if on-targets were provided
+if (!is.null(on_targets) && nrow(on_targets) > 0) {
+  legend_labels <- c("On-target site", legend_labels)
+  legend_cols <- c("red", legend_cols)
+  legend_pch <- c(25, legend_pch)
+  legend_lty <- c(NA, legend_lty)
+  legend_pt_bg <- c("red", legend_pt_bg)
+}
+
 legend("bottomright",
-       legend = c("Predicted off-target", "Observed C>T/G>A", "Observed other", "CNV loss", "CNV gain", "SV link"),
-       col = c("grey70", "red3", "steelblue", "blue3", "red3", "darkgreen"),
-       pch = c(15, 16, 16, 15, 15, NA),
-       lty = c(NA, NA, NA, NA, NA, 1),
+       legend = legend_labels,
+       col = legend_cols,
+       pch = legend_pch,
+       pt.bg = legend_pt_bg,
+       lty = legend_lty,
        bty = "n",
        cex = 0.8)
 

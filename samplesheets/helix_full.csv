@@ -1,0 +1,4 @@
+patient,sample,lane,fastq_1,fastq_2,status
+ID1,wt,L001,<WS_PATH>/data/240702-hiPSC-wt_R1_001.fastq.gz,<WS_PATH>/data/240702-hiPSC-wt_R2_001.fastq.gz,0
+ID1,O2-ko,L001,<WS_PATH>/data/240702-hiPSC-O2ko-O8_R1_001.fastq.gz,<WS_PATH>/data/240702-hiPSC-O2ko-O8_R2_001.fastq.gz,1
+ID1,O2T2-dko,L001,<WS_PATH>/data/240702-hiPSC-O2T2dko-111_R1_001.fastq.gz,<WS_PATH>/data/240702-hiPSC-O2T2dko-111_R2_001.fastq.gz,1

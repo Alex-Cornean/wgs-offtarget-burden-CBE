@@ -19,6 +19,7 @@ vep_cache_version: 115
 # Custom annotations added by VEP itself (exact matching)
 # NOTE: these files must be bgzipped + tabix indexed and contig names must match your Mutect2 VCFs (chr-prefixed).
 vep_custom_args: >
+  --offline
   --custom file=resources/annotation/clinvar/clinvar.chr.vcf.gz,short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG%CLNREVSTAT%CLNDN%ALLELEID
   --custom file=resources/annotation/cosmic/Cosmic_GenomeScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,short_name=COSMIC_GS,format=vcf,type=exact,coords=0,fields=GENE%LEGACY_ID%HGVSG%HGVSC%HGVSP%GENOME_SCREEN_SAMPLE_COUNT
   --custom file=resources/annotation/cosmic/Cosmic_CompleteTargetedScreensMutant_Normal_v103_GRCh38.chr.vcf.gz,short_name=COSMIC_TS,format=vcf,type=exact,coords=0,fields=GENE%LEGACY_ID%HGVSG%HGVSC%HGVSP%TARGETED_SCREEN_SAMPLE_COUNT

@@ -1,6 +1,29 @@
 #!/usr/bin/env python3
+"""Extract SV links from Manta VCF for circlize plotting (no external dependencies)."""
 import argparse
-from cyvcf2 import VCF
+import gzip
+import re
+
+
+def parse_info(info_str):
+    """Parse VCF INFO field into a dict."""
+    d = {}
+    for item in info_str.split(";"):
+        if "=" in item:
+            k, v = item.split("=", 1)
+            d[k] = v
+        else:
+            d[item] = True
+    return d
+
+
+def parse_bnd_alt(alt):
+    """Parse BND ALT field like N]chr2:12345] to (chr2, 12345)."""
+    m = re.search(r'[\[\]]([\w.]+):(\d+)[\[\]]', alt)
+    if m:
+        return m.group(1), int(m.group(2))
+    return None, None
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -10,41 +33,38 @@ def main():
     ap.add_argument("--pass_only", action="store_true")
     args = ap.parse_args()
 
-    v = VCF(args.vcf)
+    opener = gzip.open if args.vcf.endswith(".gz") else open
 
-    with open(args.outfile, "w") as fout:
-        for var in v:
-            if args.pass_only and var.FILTER not in (None, "PASS"):
+    with opener(args.vcf, "rt") as fin, open(args.outfile, "w") as fout:
+        fout.write("chr1\tpos1\tchr2\tpos2\tsv_type\n")
+
+        for line in fin:
+            if line.startswith("#"):
                 continue
 
-            chrom1 = var.CHROM
-            pos1 = var.POS
+            fields = line.rstrip("\n").split("\t")
+            chrom1 = fields[0]
+            pos1 = int(fields[1])
+            filt = fields[6]
+            alt = fields[4]
+            info = parse_info(fields[7])
 
-            # Try to resolve mate breakend for BND; else use END for intra-chrom SV
-            info = var.INFO
+            if args.pass_only and filt not in (".", "PASS"):
+                continue
+
+            sv_type = info.get("SVTYPE", "UNKNOWN")
             end = info.get("END")
 
             if end is not None:
                 chrom2 = chrom1
                 pos2 = int(end)
             else:
-                # BND: parse ALT like N]chr2:12345]
-                alt = var.ALT[0]
-                chrom2, pos2 = None, None
-                for sep in ["]", "["]:
-                    if sep in alt and ":" in alt:
-                        # crude parse: split on sep, find token with chr:pos
-                        toks = [t for t in alt.replace("[", "]").split("]") if ":" in t]
-                        if toks:
-                            chrom2, pos2 = toks[0].split(":")[0], int(toks[0].split(":")[1])
-                            break
+                chrom2, pos2 = parse_bnd_alt(alt)
                 if chrom2 is None:
                     continue
 
-            # Circos links use: chr1 start1 end1 chr2 start2 end2 [options]
-            s1, e1 = pos1 - 1, pos1
-            s2, e2 = pos2 - 1, pos2
-            fout.write(f"{chrom1}\t{s1}\t{e1}\t{chrom2}\t{s2}\t{e2}\tcolor={args.color}\n")
+            fout.write(f"{chrom1}\t{pos1}\t{chrom2}\t{pos2}\t{sv_type}\n")
+
 
 if __name__ == "__main__":
     main()

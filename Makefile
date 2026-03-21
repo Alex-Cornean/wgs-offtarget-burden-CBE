@@ -14,9 +14,12 @@
 # Default pair (override with make PAIR=xxx)
 PAIR ?= 240702-hiPSC-O2ko-O8_vs_240702-hiPSC-wt
 
+# Depth threshold for callable bases (dp1 for smoke, dp15 for full-depth)
+DP_THRESHOLD ?= dp1
+
 # Directories
-RESULTS_BASE ?= results_full
-RESULTS_ANNOTATED ?= results_annotated
+RESULTS_BASE ?= results_smoke_kim
+RESULTS_ANNOTATED ?= results_smoke_annotated
 ANALYSIS_TABLES := analysis/tables
 ANALYSIS_CIRCOS := analysis/circos
 ANALYSIS_CIRCLIZE := analysis/circlize_inputs
@@ -25,7 +28,7 @@ RESOURCES := resources
 
 # Pipeline configs
 CONF_BASE := conf/base.config
-PARAMS_FULL := params/sarek_full.yml
+PARAMS_FULL := params/sarek_smoke_kim_circos.yml
 PARAMS_ANNOTATE := params/sarek_annotate_vep_custom.yml
 
 # Find VCFs and other inputs
@@ -44,13 +47,16 @@ OVERLAP_STATS := $(ANALYSIS_TABLES)/$(PAIR).overlap_stats.tsv
 SV_LINKS := $(ANALYSIS_CIRCLIZE)/$(PAIR).sv_links.tsv
 CNV_SEGMENTS := $(ANALYSIS_CIRCLIZE)/$(PAIR).cnv_segments.tsv
 CIRCOS_PLOT := $(ANALYSIS_FIGURES)/$(PAIR).circos.pdf
+QC_SUMMARY := $(ANALYSIS_TABLES)/$(PAIR).qc_summary.tsv
+QC_CODING := $(ANALYSIS_TABLES)/$(PAIR).coding_variants.tsv
+ON_TARGET_BED := $(ANALYSIS_CIRCOS)/on_target.bed
 
 # Phony targets
-.PHONY: all help clean clean-work stage3 annotate tables burden tracks plot
+.PHONY: all help clean clean-work stage3 annotate tables burden tracks plot qc
 .PHONY: tracks-obs tracks-overlap tracks-sv tracks-cnv
 
 # Default target
-all: stage3 annotate tables burden tracks plot
+all: stage3 annotate tables burden tracks plot qc
 
 # Help
 help:
@@ -60,7 +66,7 @@ help:
 	@echo "  make PAIR=<pair_name> <target>"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all             - Run full workflow (stage3 → annotate → tables → burden → tracks → plot)"
+	@echo "  all             - Run full workflow (stage3 → annotate → tables → burden → tracks → plot → qc)"
 	@echo "  stage3          - Run Mutect2 + Manta + CNVKit pipeline"
 	@echo "  annotate        - Annotate variants with VEP + ClinVar + COSMIC"
 	@echo "  tables          - Generate variant tables from annotated VCF"
@@ -71,6 +77,7 @@ help:
 	@echo "  tracks-sv       - Generate SV links track (Manta)"
 	@echo "  tracks-cnv      - Generate CNV segments track (CNVKit)"
 	@echo "  plot            - Generate Kim-style circular plot"
+	@echo "  qc              - Generate QC summary + coding variants table"
 	@echo "  clean           - Remove analysis outputs (keep pipeline results)"
 	@echo "  clean-work      - Remove Nextflow work directory"
 	@echo ""
@@ -131,7 +138,7 @@ $(BURDEN_SUMMARY): $(VARIANT_TABLE)
 	python scripts/build_burden_summary.py \
 	  --in-tsv $(VARIANT_TABLE) \
 	  --pair $(PAIR) \
-	  --callable-bases-tsv $(ANALYSIS_TABLES)/callable_bases.tsv \
+	  --callable-bases-tsv $(ANALYSIS_TABLES)/callable_bases_$(DP_THRESHOLD).tsv \
 	  --clone-af-col CLONE_AF \
 	  --out-tsv $@
 	@echo "    Created: $@"
@@ -146,20 +153,28 @@ tracks-obs: $(OBS_VARIANTS_TSV) $(OBS_VARIANTS_BED)
 
 $(OBS_VARIANTS_TSV): $(MUTECT_VCF)
 	@echo "==> Generating observed variants track for $(PAIR)"
+	@echo "    Kim et al. filters: biallelic, DP>=15, alt reads>=5, no germline"
 	@mkdir -p $(ANALYSIS_CIRCOS)
-	@# TSV: observed variants
+	@# TSV: high-confidence somatic variants (Kim et al. 2025 criteria)
+	@# Filters: PASS, biallelic, tumor DP>=15, tumor alt reads>=5, normal alt reads==0
 	( \
 	  printf "chr\tpos\tref\talt\tvariant_key\tclass\tsubstitution\n"; \
 	  bcftools view -f PASS "$(MUTECT_VCF)" \
-	    | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\n' \
-	    | awk 'BEGIN{OFS="\t"}{ \
-	        key=$$1 ":" $$2 ":" $$3 ":" $$4; \
-	        cls=(length($$3)==1 && length($$4)==1 && $$4 !~ /,/) ? "SNV" : "INDEL"; \
-	        subst=(cls=="SNV") ? $$3 ">" $$4 : "."; \
-	        print $$1,$$2,$$3,$$4,key,cls,subst \
+	    | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t[%DP\t%AD\t]\n' \
+	    | awk -F'\t' 'BEGIN{OFS="\t"}{ \
+	        chr=$$1; pos=$$2; ref=$$3; alt=$$4; \
+	        tDP=$$5; split($$6,tAD,","); nDP=$$7; split($$8,nAD,","); \
+	        if (index(alt,",")>0) next; \
+	        if (tDP+0 < 15) next; \
+	        if (tAD[2]+0 < 5) next; \
+	        if (nAD[2]+0 > 0) next; \
+	        key=chr ":" pos ":" ref ":" alt; \
+	        cls=(length(ref)==1 && length(alt)==1) ? "SNV" : "INDEL"; \
+	        subst=(cls=="SNV") ? ref ">" alt : "."; \
+	        print chr,pos,ref,alt,key,cls,subst \
 	      }' \
 	) > $@
-	@echo "    Created: $@"
+	@echo "    Created: $@ ($$(tail -n +2 $@ | wc -l | tr -d ' ') variants)"
 
 $(OBS_VARIANTS_BED): $(OBS_VARIANTS_TSV)
 	@echo "==> Converting observed variants to BED"
@@ -204,10 +219,10 @@ $(SV_LINKS): $(MANTA_VCF)
 	  echo "WARNING: Manta VCF not found for $(PAIR). Skipping SV track."; \
 	  touch $@; \
 	else \
-	  python scripts/manta_bnd_to_links.py \
+	  python scripts/circos/manta_to_links.py \
 	    --vcf "$(MANTA_VCF)" \
-	    --out $@ \
-	    --pass-only; \
+	    --outfile $@ \
+	    --pass_only; \
 	  echo "    Created: $@"; \
 	fi
 
@@ -234,18 +249,40 @@ $(CNV_SEGMENTS): $(CNVKIT_CNS)
 
 plot: $(CIRCOS_PLOT)
 
-$(CIRCOS_PLOT): $(OBS_VARIANTS_TSV) $(OVERLAP_TSV) $(SV_LINKS) $(CNV_SEGMENTS)
+$(CIRCOS_PLOT): $(OBS_VARIANTS_TSV) $(SV_LINKS) $(CNV_SEGMENTS)
 	@echo "==> Generating Kim-style circular plot for $(PAIR)"
 	@mkdir -p $(ANALYSIS_FIGURES)
 	Rscript scripts/plot_kim_circlize.R \
 	  --pair $(PAIR) \
 	  --chrom-sizes $(RESOURCES)/GRCh38.chrom.sizes \
 	  --predicted $(ANALYSIS_CIRCOS)/predict_off.bed \
-	  --observed $(OVERLAP_TSV) \
+	  --observed $(OBS_VARIANTS_TSV) \
 	  --sv-links $(SV_LINKS) \
 	  --cnv-segments $(CNV_SEGMENTS) \
+	  --on-targets $(ON_TARGET_BED) \
 	  --out $@
 	@echo "    Created: $@"
+
+# ------------------------------------------------------------------------------
+# QC Report
+# ------------------------------------------------------------------------------
+
+qc: $(QC_SUMMARY) $(QC_CODING)
+
+$(QC_SUMMARY) $(QC_CODING): $(VARIANT_TABLE) $(OBS_VARIANTS_TSV) $(OVERLAP_TSV)
+	@echo "==> Generating QC report for $(PAIR)"
+	@mkdir -p $(ANALYSIS_TABLES)
+	python scripts/build_qc_report.py \
+	  --pair $(PAIR) \
+	  --variant-table $(VARIANT_TABLE) \
+	  --obs-variants $(OBS_VARIANTS_TSV) \
+	  --overlap-tsv $(OVERLAP_TSV) \
+	  --predicted-bed $(ANALYSIS_CIRCOS)/predict_off.bed \
+	  --on-target-bed $(ON_TARGET_BED) \
+	  --out-summary $(QC_SUMMARY) \
+	  --out-coding $(QC_CODING)
+	@echo "    Created: $(QC_SUMMARY)"
+	@echo "    Created: $(QC_CODING)"
 
 # ------------------------------------------------------------------------------
 # Cleanup
@@ -280,3 +317,5 @@ info:
 	@echo "  SV links:       $(SV_LINKS)"
 	@echo "  CNV segments:   $(CNV_SEGMENTS)"
 	@echo "  Circos plot:    $(CIRCOS_PLOT)"
+	@echo "  QC summary:     $(QC_SUMMARY)"
+	@echo "  Coding variants:$(QC_CODING)"
