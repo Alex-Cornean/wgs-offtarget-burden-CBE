@@ -50,13 +50,23 @@ CIRCOS_PLOT := $(ANALYSIS_FIGURES)/$(PAIR).circos.pdf
 QC_SUMMARY := $(ANALYSIS_TABLES)/$(PAIR).qc_summary.tsv
 QC_CODING := $(ANALYSIS_TABLES)/$(PAIR).coding_variants.tsv
 ON_TARGET_BED := $(ANALYSIS_CIRCOS)/on_target.bed
+PREDICTED_3MM := $(ANALYSIS_CIRCOS)/predict_off_3mm.bed
+PREDICTED_3MM_UNMERGED := $(ANALYSIS_CIRCOS)/predict_off_3mm_unmerged.bed
+CLASSIFIED_TSV := $(ANALYSIS_CIRCOS)/$(PAIR).classified_variants.tsv
+
+# Cas-OFFinder raw files (only g1/O2 and g3/T2 guides)
+CASOFFINDER_G1 := $(RESOURCES)/casoffinder/OCaR2-W76X_casoffinder_3mm_1DNA_1RNA.txt
+CASOFFINDER_G3 := $(RESOURCES)/casoffinder/TPC2-e5-SA_casoffinder_3mm_1DNA_1RNA.txt
+
+# Editing window (evoBE4max: C3-10)
+EDITING_WINDOW ?= 3,10
 
 # Phony targets
-.PHONY: all help clean clean-work stage3 annotate tables burden tracks plot qc
-.PHONY: tracks-obs tracks-overlap tracks-sv tracks-cnv
+.PHONY: all help clean clean-work stage3 annotate tables burden tracks plot qc classify
+.PHONY: tracks-obs tracks-overlap tracks-sv tracks-cnv tracks-predicted
 
 # Default target
-all: stage3 annotate tables burden tracks plot qc
+all: stage3 annotate tables burden tracks-predicted tracks classify plot qc
 
 # Help
 help:
@@ -187,25 +197,20 @@ $(OBS_VARIANTS_BED): $(OBS_VARIANTS_TSV)
 
 tracks-overlap: $(OVERLAP_TSV) $(OVERLAP_STATS)
 
-$(OVERLAP_TSV): $(OBS_VARIANTS_BED)
-	@echo "==> Computing overlap with predicted off-target sites"
-	@if [ ! -f $(ANALYSIS_CIRCOS)/predict_off.bed ]; then \
-	  echo "ERROR: Predicted off-target sites not found: $(ANALYSIS_CIRCOS)/predict_off.bed"; \
-	  echo "       Run Cas-OFFinder and merge outputs first."; \
-	  exit 1; \
-	fi
+$(OVERLAP_TSV): $(OBS_VARIANTS_BED) $(PREDICTED_3MM)
+	@echo "==> Computing overlap with predicted off-target sites (<=3MM, no RNA bulge)"
 	bedtools intersect -wa -wb \
 	  -a $< \
-	  -b $(ANALYSIS_CIRCOS)/predict_off.bed \
+	  -b $(PREDICTED_3MM) \
 	  > $@
-	@echo "    Created: $@ ($(shell wc -l < $@) overlaps)"
+	@echo "    Created: $@ ($$(wc -l < $@ | tr -d ' ') overlaps)"
 
 $(OVERLAP_STATS): $(OVERLAP_TSV) $(OBS_VARIANTS_TSV)
 	@echo "==> Computing overlap statistics"
 	python scripts/compute_overlap_stats.py \
 	  --observed $(OBS_VARIANTS_TSV) \
 	  --overlap $(OVERLAP_TSV) \
-	  --predicted $(ANALYSIS_CIRCOS)/predict_off.bed \
+	  --predicted $(PREDICTED_3MM) \
 	  --pair $(PAIR) \
 	  --out $@
 	@echo "    Created: $@"
@@ -244,19 +249,57 @@ $(CNV_SEGMENTS): $(CNVKIT_CNS)
 	fi
 
 # ------------------------------------------------------------------------------
+# Predicted Off-Target Sites (Cas-OFFinder, <=3MM, no RNA bulge)
+# ------------------------------------------------------------------------------
+
+tracks-predicted: $(PREDICTED_3MM)
+
+$(PREDICTED_3MM): $(CASOFFINDER_G1) $(CASOFFINDER_G3)
+	@echo "==> Generating predicted off-target sites (<=3MM, no RNA bulge)"
+	@mkdir -p $(ANALYSIS_CIRCOS) analysis/casoffinder_bed
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G1) --out analysis/casoffinder_bed/g1.3mm.bed \
+	  --label g1 --max-mismatches 3 --bulge-types X,DNA --canonical-only
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G3) --out analysis/casoffinder_bed/g3.3mm.bed \
+	  --label g3 --max-mismatches 3 --bulge-types X,DNA --canonical-only
+	cat analysis/casoffinder_bed/g1.3mm.bed analysis/casoffinder_bed/g3.3mm.bed \
+	  | bedtools sort > $(PREDICTED_3MM_UNMERGED)
+	cat analysis/casoffinder_bed/g1.3mm.bed analysis/casoffinder_bed/g3.3mm.bed \
+	  | bedtools sort | bedtools merge -c 4 -o distinct > $@
+	@echo "    Created: $@ ($$(wc -l < $@ | tr -d ' ') merged windows from $$(wc -l < $(PREDICTED_3MM_UNMERGED) | tr -d ' ') sites)"
+
+# ------------------------------------------------------------------------------
+# Variant Classification (Tiered CBE Attribution)
+# ------------------------------------------------------------------------------
+
+classify: $(CLASSIFIED_TSV)
+
+$(CLASSIFIED_TSV): $(OBS_VARIANTS_TSV) $(PREDICTED_3MM_UNMERGED)
+	@echo "==> Classifying variants into CBE off-target tiers for $(PAIR)"
+	@echo "    Editing window: C$(EDITING_WINDOW)"
+	python scripts/classify_variants.py \
+	  --obs-variants $(OBS_VARIANTS_TSV) \
+	  --predicted-unmerged $(PREDICTED_3MM_UNMERGED) \
+	  --editing-window $(EDITING_WINDOW) \
+	  --pair $(PAIR) \
+	  --out $@
+	@echo "    Created: $@"
+
+# ------------------------------------------------------------------------------
 # Circos Plot
 # ------------------------------------------------------------------------------
 
 plot: $(CIRCOS_PLOT)
 
-$(CIRCOS_PLOT): $(OBS_VARIANTS_TSV) $(SV_LINKS) $(CNV_SEGMENTS)
+$(CIRCOS_PLOT): $(CLASSIFIED_TSV) $(SV_LINKS) $(CNV_SEGMENTS)
 	@echo "==> Generating Kim-style circular plot for $(PAIR)"
 	@mkdir -p $(ANALYSIS_FIGURES)
 	Rscript scripts/plot_kim_circlize.R \
 	  --pair $(PAIR) \
 	  --chrom-sizes $(RESOURCES)/GRCh38.chrom.sizes \
-	  --predicted $(ANALYSIS_CIRCOS)/predict_off.bed \
-	  --observed $(OBS_VARIANTS_TSV) \
+	  --predicted $(PREDICTED_3MM) \
+	  --observed $(CLASSIFIED_TSV) \
 	  --sv-links $(SV_LINKS) \
 	  --cnv-segments $(CNV_SEGMENTS) \
 	  --on-targets $(ON_TARGET_BED) \
@@ -269,7 +312,7 @@ $(CIRCOS_PLOT): $(OBS_VARIANTS_TSV) $(SV_LINKS) $(CNV_SEGMENTS)
 
 qc: $(QC_SUMMARY) $(QC_CODING)
 
-$(QC_SUMMARY) $(QC_CODING): $(VARIANT_TABLE) $(OBS_VARIANTS_TSV) $(OVERLAP_TSV)
+$(QC_SUMMARY) $(QC_CODING): $(VARIANT_TABLE) $(OBS_VARIANTS_TSV) $(OVERLAP_TSV) $(CLASSIFIED_TSV)
 	@echo "==> Generating QC report for $(PAIR)"
 	@mkdir -p $(ANALYSIS_TABLES)
 	python scripts/build_qc_report.py \
@@ -277,8 +320,9 @@ $(QC_SUMMARY) $(QC_CODING): $(VARIANT_TABLE) $(OBS_VARIANTS_TSV) $(OVERLAP_TSV)
 	  --variant-table $(VARIANT_TABLE) \
 	  --obs-variants $(OBS_VARIANTS_TSV) \
 	  --overlap-tsv $(OVERLAP_TSV) \
-	  --predicted-bed $(ANALYSIS_CIRCOS)/predict_off.bed \
+	  --predicted-bed $(PREDICTED_3MM) \
 	  --on-target-bed $(ON_TARGET_BED) \
+	  --classified-tsv $(CLASSIFIED_TSV) \
 	  --out-summary $(QC_SUMMARY) \
 	  --out-coding $(QC_CODING)
 	@echo "    Created: $(QC_SUMMARY)"

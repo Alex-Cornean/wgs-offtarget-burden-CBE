@@ -74,19 +74,23 @@ if ("guide" %in% colnames(predicted)) {
 cat(sprintf("  Predicted sites: %d (guides: %s)\n", nrow(predicted),
             paste(unique(predicted$guide_label), collapse = ", ")))
 
-# Load observed variants at predicted sites
+# Load observed variants (supports both classified and unclassified TSV)
 observed <- read.table(opt$observed, header = TRUE, sep = "\t", stringsAsFactors = FALSE)
-# Expected columns: chr, pos, ref, alt, variant_key, class, substitution, pred_chr, pred_start, pred_end, is_cbe_like
-# If is_cbe_like doesn't exist, infer from substitution
-if (!"is_cbe_like" %in% colnames(observed)) {
+# If tier column exists (classified_variants.tsv), use it for coloring
+# Otherwise, infer from substitution (legacy obs_variants.tsv)
+if (!"tier" %in% colnames(observed)) {
   if ("substitution" %in% colnames(observed)) {
     observed$is_cbe_like <- ifelse(observed$substitution %in% c("C>T", "G>A"), 1, 0)
   } else {
     observed$is_cbe_like <- 0
   }
+  observed$tier <- ifelse(observed$is_cbe_like == 1, 3, 4)
 }
 observed <- observed[observed$chr %in% canonical, ]
-cat(sprintf("  Observed variants: %d\n", nrow(observed)))
+cat(sprintf("  Observed variants: %d (Tier 1: %d, Tier 2: %d, Tier 3: %d, Tier 4: %d)\n",
+            nrow(observed),
+            sum(observed$tier == 1), sum(observed$tier == 2),
+            sum(observed$tier == 3), sum(observed$tier == 4)))
 
 # Load SV links (optional)
 sv_links <- NULL
@@ -198,27 +202,39 @@ if (nrow(predicted) > 0) {
   )
 }
 
-# Track 3: Observed variants
+# Track 3: Observed variants (colored by tier)
 if (nrow(observed) > 0) {
   obs_df <- data.frame(
     chr = observed$chr,
     start = observed$pos - 1,
     end = observed$pos,
-    is_cbe = observed$is_cbe_like
+    tier = observed$tier
   )
 
-  # Color: C>T/G>A = red, others = blue
-  obs_colors <- ifelse(obs_df$is_cbe == 1, "red3", "steelblue")
+  # Tier-based colors:
+  #   Tier 1 (CBE off-target, in editing window) = red
+  #   Tier 2 (at predicted site, outside window)  = darkorange
+  #   Tier 3 (CBE-like background C>T/G>A)        = grey70
+  #   Tier 4 (non-CBE background)                 = grey85
+  tier_colors <- c("1" = "red2", "2" = "darkorange", "3" = "grey70", "4" = "grey85")
+  tier_cex    <- c("1" = 1.8, "2" = 1.4, "3" = 0.4, "4" = 0.3)
+  obs_colors <- tier_colors[as.character(obs_df$tier)]
+  obs_cex    <- tier_cex[as.character(obs_df$tier)]
+
+  # Draw background variants first (Tier 3+4), then overlay Tier 1+2 on top
+  draw_order <- order(obs_df$tier, decreasing = TRUE)
 
   circos.genomicTrack(
-    obs_df,
+    obs_df[draw_order, ],
     ylim = c(0, 1),
     panel.fun = function(region, value, ...) {
-      idx <- which(obs_df$chr == CELL_META$sector.index &
-                   obs_df$start >= CELL_META$xlim[1] &
-                   obs_df$end <= CELL_META$xlim[2])
+      idx <- which(obs_df$chr[draw_order] == CELL_META$sector.index &
+                   obs_df$start[draw_order] >= CELL_META$xlim[1] &
+                   obs_df$end[draw_order] <= CELL_META$xlim[2])
       if (length(idx) > 0) {
-        circos.genomicPoints(region, value, pch = 16, cex = 0.6, col = obs_colors[idx], ...)
+        circos.genomicPoints(region, value, pch = 16,
+                             cex = obs_cex[draw_order][idx],
+                             col = obs_colors[draw_order][idx], ...)
       }
     },
     track.height = 0.10,
@@ -280,15 +296,19 @@ title(main = sprintf("Kim-style Circos Plot: %s", opt$pair),
       cex.main = 1.2, font.main = 2)
 
 # Add legend
-legend_labels <- c("Predicted O2-3 (g1)", "Predicted T2-1 (g3)",
-                   "Observed C>T/G>A", "Observed other",
+legend_labels <- c("Predicted O2 (g1)", "Predicted T2 (g3)",
+                   "Tier 1: CBE off-target (in window)",
+                   "Tier 2: at predicted site",
+                   "Tier 3: C>T/G>A background",
+                   "Tier 4: non-CBE background",
                    "CNV loss", "CNV gain", "SV link")
 legend_cols <- c("darkorange", "mediumpurple3",
-                 "red3", "steelblue",
+                 "red2", "darkorange",
+                 "grey70", "grey85",
                  "blue3", "red3", "darkgreen")
-legend_pch <- c(15, 15, 16, 16, 15, 15, NA)
-legend_lty <- c(NA, NA, NA, NA, NA, NA, 1)
-legend_pt_bg <- c(NA, NA, NA, NA, NA, NA, NA)
+legend_pch <- c(15, 15, 16, 16, 16, 16, 15, 15, NA)
+legend_lty <- c(NA, NA, NA, NA, NA, NA, NA, NA, 1)
+legend_pt_bg <- c(NA, NA, NA, NA, NA, NA, NA, NA, NA)
 
 # Add on-target entry to legend if on-targets were provided
 if (!is.null(on_targets) && nrow(on_targets) > 0) {

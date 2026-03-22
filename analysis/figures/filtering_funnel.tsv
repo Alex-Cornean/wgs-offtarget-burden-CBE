@@ -1,0 +1,9 @@
+Filtering Step	O2-ko	O2T2-dko
+Total somatic variants (Kim-filtered)	9,176	17,586
+  SNVs	9,027	17,417
+  Indels	149	169
+CBE signature (C>T / G>A)	8,389	16,622
+  % CBE signature	91.4%	94.5%
+At predicted OT site (Tier 1+2)	3	6
+  In editing window (Tier 1)	1	1
+  Tier 1 coding (HIGH/MODERATE)	0	0

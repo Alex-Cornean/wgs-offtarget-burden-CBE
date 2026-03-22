@@ -1,0 +1,15 @@
+# Key loci for IGV review
+# Copy-paste these coordinates into IGV search bar
+
+## On-target sites
+chr6:44134530-44135530	# g1 on-target
+chr12:113265828-113266828	# g3 on-target
+chr11:69057046-69058046	# g2 on-target
+
+## Tier 1 off-target variants
+chr17:29606830-29607830	# O2-ko T1 G>A g1 3mm
+
+## Tier 2 off-target variants (non-on-target)
+chr1:159653707-159654707	# O2T2-dko T2 CCC>TTT g3 3mm
+chr15:64141083-64142083	# O2T2-dko T2 GG>AA g3 3mm
+chr15:64141087-64142087	# O2T2-dko T2 GG>AA g3 3mm

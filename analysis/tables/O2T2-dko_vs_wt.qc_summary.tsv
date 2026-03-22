@@ -1,0 +1,2 @@
+pair	total_somatic_snv	total_somatic_indel	cbe_signature_count	cbe_signature_fraction	tier1_cbe_offtarget	tier2_at_predicted	tier3_cbe_background	tier4_non_cbe	tier1_coding	tier2_coding	n_missense	n_stop_gained	n_frameshift	n_splice	n_high_impact	n_moderate_impact	n_clinvar_pathogenic	n_overlap_predicted	n_predicted_sites	n_predicted_with_hits	decision	flags
+O2T2-dko_vs_wt	17417	169	16622	0.9544	1	5	16621	959	0	2	184	10	4	23	37	189	0	6	212	4	CAUTION	CAUTION: 2 Tier-2 coding variant(s) at predicted off-target; CAUTION: 37 critical HIGH-impact variants (stop/fs/splice)
