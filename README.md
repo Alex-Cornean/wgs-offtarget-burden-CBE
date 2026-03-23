@@ -21,15 +21,15 @@ This repository provides a wrapper around [nf-core/sarek](https://nf-co.re/sarek
 - Produce **QC reports** with go/no-go gates and coding variant tables for manual review
 
 ### Cell Lines
-- **O2-ko** (OTUD2 knockout) vs. wild-type
-- **O2T2-dko** (OTUD2/TNFAIP2 double knockout) vs. wild-type
+- **O2-ko** (OCaR2 knockout) vs. wild-type
+- **O2T2-dko** (OCaR2/TPC2 double knockout) vs. wild-type
 
 ### Guides
 | Guide | Target | On-target site |
 |-------|--------|----------------|
-| g1 (O2-3) | OTUD2 | chr6:44,135,019-44,135,042 |
-| g2 (TPC2) | TPC2 | chr11:69,057,535-69,057,558 |
-| g3 (T2-1) | TNFAIP2 | chr12:113,266,317-113,266,340 |
+| g1 (O2-3) | OCaR2/TMEM63B | chr6:44,135,019-44,135,042 |
+| g2 (TPC1) | TPC1/TPCN1 | chr12:113,216,464-113,303,585 |
+| g3 (T2-1) | TPC2/TPCN2 | chr11:69,057,535-69,057,558 |
 
 ---
 

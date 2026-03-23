@@ -14,15 +14,15 @@
 | Item | Details |
 |------|---------|
 | Control | 240702-hiPSC-wt (wild-type iPSC) |
-| Clone 1 | O2-ko (OTUD2 knockout, single guide) |
-| Clone 2 | O2T2-dko (OTUD2 + TPC2 double knockout, two guides) |
+| Clone 1 | O2-ko (OCaR2 knockout, single guide) |
+| Clone 2 | O2T2-dko (OCaR2 + TPC2 double knockout, two guides) |
 
 ### Guides
 
 | Guide | Target Gene | Chromosome | gRNA Sequence | On-target Locus |
 |-------|------------|------------|---------------|-----------------|
-| g1 / O2-3 | OTUD2 | chr6 | CATAGTCCCAGGCCACCTTC | chr6:44,135,019-44,135,042 |
-| g3 / T2-1 | TPC2 | chr11 | AACCCTGCAAGATAGACGGG | chr11:69,057,535-69,057,558 |
+| g1 / O2-3 | OCaR2/TMEM63B | chr6 | CATAGTCCCAGGCCACCTTC | chr6:44,135,019-44,135,042 |
+| g3 / T2-1 | TPC2/TPCN2 | chr11 | AACCCTGCAAGATAGACGGG | chr11:69,057,535-69,057,558 |
 
 ### Predicted Off-Target Sites (Cas-OFFinder)
 
@@ -76,14 +76,14 @@ Variants are classified into tiers based on their likelihood of being CBE-induce
 
 | Position | Ref>Alt | Guide | Mismatches | Protospacer Pos | Note |
 |----------|---------|-------|:----------:|:---------------:|------|
-| chr6:44,135,057 | GGG>AAA | g1 | 0 | 9 | **On-target locus** (O2/OTUD2) |
-| chr6:44,135,058 | GG>AA | g1 | 0 | 8 | **On-target locus** (O2/OTUD2) |
+| chr6:44,135,057 | GGG>AAA | g1 | 0 | 9 | **On-target locus** (O2/OCaR2) |
+| chr6:44,135,058 | GG>AA | g1 | 0 | 8 | **On-target locus** (O2/OCaR2) |
 
 **O2T2-dko:**
 
 | Position | Ref>Alt | Guide | Mismatches | Protospacer Pos | Note |
 |----------|---------|-------|:----------:|:---------------:|------|
-| chr6:44,135,057 | GGG>AAA | g1 | 0 | 9 | **On-target** (O2/OTUD2) |
+| chr6:44,135,057 | GGG>AAA | g1 | 0 | 9 | **On-target** (O2/OCaR2) |
 | chr11:69,057,577 | GG>AA | g3 | 0 | 5 | **On-target** (T2/TPC2) |
 | chr1:159,654,207 | CCC>TTT | g3 | 3 | 3 | Off-target indel |
 | chr15:64,141,583 | GG>AA | g3 | 3 | 8 | Off-target indel |
@@ -122,7 +122,7 @@ Variants are classified into tiers based on their likelihood of being CBE-induce
 | Tier 1 coding (HIGH/MODERATE) | 0 | 0 |
 | Tier 2 coding (HIGH/MODERATE) | 2 | 2 |
 
-The Tier 2 coding variants are at on-target sites (TMEM63B at the O2/OTUD2 locus), which is the intended editing effect.
+The Tier 2 coding variants are at on-target sites (TMEM63B at the O2/OCaR2 locus), which is the intended editing effect.
 
 ---
 
@@ -179,7 +179,7 @@ Odds ratios were computed relative to the null model (equal probability for each
 | **Shared** | **73 (0.3%)** |
 | Shared at predicted OT site | 1 (on-target chr6:44,135,057) |
 
-The extremely low overlap (0.3%) confirms that off-target edits are **stochastic** (random genomic C>T events from the CBE deaminase) rather than **guide-directed**. The single shared variant at a predicted site is at the on-target OTUD2 locus, which is expected.
+The extremely low overlap (0.3%) confirms that off-target edits are **stochastic** (random genomic C>T events from the CBE deaminase) rather than **guide-directed**. The single shared variant at a predicted site is at the on-target OCaR2 locus, which is expected.
 
 ---
 
@@ -241,7 +241,7 @@ Published estimates for iPSC culture-associated mutations: ~50-200 SNVs per clon
 
 **Conditions for final GO:**
 - Manual review of ASS1 splice variant in O2-ko (functional consequence for intended experiments)
-- Confirm on-target editing is correct allele at OTUD2 (O2-ko) and OTUD2+TPC2 (O2T2-dko)
+- Confirm on-target editing is correct allele at OCaR2 (O2-ko) and OCaR2+TPC2 (O2T2-dko)
 - If ASS1 function is critical for downstream assays, consider using an alternative clone
 
 ---
@@ -273,7 +273,7 @@ Published estimates for iPSC culture-associated mutations: ~50-200 SNVs per clon
 
 **Filtering (Kim et al. 2025):** PASS filter, biallelic only, tumor depth >=15, tumor alt reads >=5, normal alt reads == 0.
 
-**Off-target prediction:** Cas-OFFinder with <=3 mismatches and <=1 DNA bulge (RNA bulges excluded). Guides: CATAGTCCCAGGCCACCTTC (OTUD2) and AACCCTGCAAGATAGACGGG (TPC2).
+**Off-target prediction:** Cas-OFFinder with <=3 mismatches and <=1 DNA bulge (RNA bulges excluded). Guides: CATAGTCCCAGGCCACCTTC (OCaR2) and AACCCTGCAAGATAGACGGG (TPC2).
 
 **Tiered classification:** Observed variants classified by overlap with predicted off-target windows and position within evoBE4max editing window (C3-10). Tier 1 = CBE off-target in editing window; Tier 2 = at predicted site outside window; Tier 3 = CBE-like background; Tier 4 = non-CBE background.
 

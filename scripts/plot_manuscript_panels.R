@@ -107,7 +107,7 @@ plot(fit,
 
 # Add annotation text
 grid.text(
-  sprintf("Shared: %d variants (%.1f%%)\nOnly 1 at predicted OT site\n(on-target OTUD2)",
+  sprintf("Shared: %d variants (%.1f%%)\nOnly 1 at predicted OT site\n(on-target OCaR2)",
           n_shared, 100 * n_shared / length(union(keys_o2, keys_o2t2))),
   x = 0.5, y = 0.08,
   gp = gpar(fontsize = 8, col = "grey30")
@@ -125,7 +125,7 @@ plot(fit,
      quantities = list(fontsize = 10, type = "counts"),
      main = NULL)
 grid.text(
-  sprintf("Shared: %d variants (%.1f%%)\nOnly 1 at predicted OT site\n(on-target OTUD2)",
+  sprintf("Shared: %d variants (%.1f%%)\nOnly 1 at predicted OT site\n(on-target OCaR2)",
           n_shared, 100 * n_shared / length(union(keys_o2, keys_o2t2))),
   x = 0.5, y = 0.08,
   gp = gpar(fontsize = 8, col = "grey30")

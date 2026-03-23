@@ -71,7 +71,16 @@ if ("guide" %in% colnames(predicted)) {
   predicted$guide <- "unknown"
   predicted$guide_label <- "unknown"
 }
-cat(sprintf("  Predicted sites: %d (guides: %s)\n", nrow(predicted),
+# Filter predicted sites by guide based on pair name
+# O2-ko only has g1 (OCaR2 guide); O2T2-dko has both g1 + g3
+pair_guides <- if (grepl("O2.?ko", opt$pair, ignore.case = TRUE) &&
+                   !grepl("O2T2", opt$pair, ignore.case = TRUE)) {
+  c("g1")
+} else {
+  c("g1", "g3")
+}
+predicted <- predicted[predicted$guide %in% pair_guides, ]
+cat(sprintf("  Predicted sites: %d (guides: %s, filtered for pair)\n", nrow(predicted),
             paste(unique(predicted$guide_label), collapse = ", ")))
 
 # Load observed variants (supports both classified and unclassified TSV)
@@ -103,14 +112,16 @@ if (!is.null(opt$`sv-links`) && file.exists(opt$`sv-links`)) {
 
 # Load on-target sites (optional)
 on_targets <- NULL
-on_target_guide_labels <- c(g1 = "O2-3", g2 = "TPC2", g3 = "T2-1")
+on_target_guide_labels <- c(g1 = "O2-3", g2 = "TPC1", g3 = "T2-1")
 if (!is.null(opt$`on-targets`) && file.exists(opt$`on-targets`)) {
   on_targets <- read.table(opt$`on-targets`, header = FALSE, sep = "\t", stringsAsFactors = FALSE,
                            col.names = c("chr", "start", "end", "guide", "mismatches", "strand"))
   on_targets <- on_targets[on_targets$chr %in% canonical, ]
+  # Filter on-targets by guide for this pair (same as predicted sites)
+  on_targets <- on_targets[on_targets$guide %in% pair_guides, ]
   on_targets$guide_label <- ifelse(on_targets$guide %in% names(on_target_guide_labels),
                                    on_target_guide_labels[on_targets$guide], on_targets$guide)
-  cat(sprintf("  On-target sites: %d (guides: %s)\n", nrow(on_targets),
+  cat(sprintf("  On-target sites: %d (guides: %s, filtered for pair)\n", nrow(on_targets),
               paste(on_targets$guide_label, collapse = ", ")))
 }
 
@@ -156,18 +167,14 @@ circos.track(
   bg.border = NA
 )
 
-# On-target site markers on ideogram track (red triangles + labels)
+# On-target site markers — red triangles on ideogram, labels below
 if (!is.null(on_targets) && nrow(on_targets) > 0) {
   for (i in 1:nrow(on_targets)) {
     ot <- on_targets[i, ]
     midpoint <- (ot$start + ot$end) / 2
-    # Draw red filled downward-pointing triangle (pch=25) on the ideogram track (track 1)
-    circos.points(midpoint, 0.5, sector.index = ot$chr, track.index = 1,
-                  pch = 25, cex = 1.4, col = "red", bg = "red")
-    # Add guide name label just outside the triangle
-    circos.text(midpoint, -0.3, labels = ot$guide_label, sector.index = ot$chr,
-                track.index = 1, cex = 0.6, col = "red", adj = c(0.5, 1),
-                facing = "bending.outside", niceFacing = TRUE)
+    # Draw red upward-pointing triangle (pch=24) at top of ideogram
+    circos.points(midpoint, 0.85, sector.index = ot$chr, track.index = 1,
+                  pch = 24, cex = 1.2, col = "red", bg = "red")
   }
 }
 
@@ -202,44 +209,33 @@ if (nrow(predicted) > 0) {
   )
 }
 
-# Track 3: Observed variants (colored by tier)
-if (nrow(observed) > 0) {
-  obs_df <- data.frame(
-    chr = observed$chr,
-    start = observed$pos - 1,
-    end = observed$pos,
-    tier = observed$tier
-  )
+# Track 3: Observed variants — Tier 1+2 only
+obs_t12 <- observed[observed$tier %in% c(1, 2), ]
+cat(sprintf("  Plotting Tier 1+2 variants: %d\n", nrow(obs_t12)))
 
-  # Tier-based colors:
-  #   Tier 1 (CBE off-target, in editing window) = red
-  #   Tier 2 (at predicted site, outside window)  = darkorange
-  #   Tier 3 (CBE-like background C>T/G>A)        = grey70
-  #   Tier 4 (non-CBE background)                 = grey85
-  tier_colors <- c("1" = "red2", "2" = "darkorange", "3" = "grey70", "4" = "grey85")
-  tier_cex    <- c("1" = 1.8, "2" = 1.4, "3" = 0.4, "4" = 0.3)
-  obs_colors <- tier_colors[as.character(obs_df$tier)]
-  obs_cex    <- tier_cex[as.character(obs_df$tier)]
+if (nrow(obs_t12) > 0) {
+  # Tier-based colors and sizes
+  tier_colors <- c("1" = "red2", "2" = "darkorange")
+  tier_cex    <- c("1" = 1.8, "2" = 1.4)
 
-  # Draw background variants first (Tier 3+4), then overlay Tier 1+2 on top
-  draw_order <- order(obs_df$tier, decreasing = TRUE)
+  # Sort: Tier 2 first, then Tier 1 on top
+  obs_t12_sorted <- obs_t12[order(obs_t12$tier, decreasing = TRUE), ]
 
-  circos.genomicTrack(
-    obs_df[draw_order, ],
+  # Create an empty track, then add points manually per sector
+  circos.track(
     ylim = c(0, 1),
-    panel.fun = function(region, value, ...) {
-      idx <- which(obs_df$chr[draw_order] == CELL_META$sector.index &
-                   obs_df$start[draw_order] >= CELL_META$xlim[1] &
-                   obs_df$end[draw_order] <= CELL_META$xlim[2])
-      if (length(idx) > 0) {
-        circos.genomicPoints(region, value, pch = 16,
-                             cex = obs_cex[draw_order][idx],
-                             col = obs_colors[draw_order][idx], ...)
-      }
-    },
-    track.height = 0.10,
+    track.height = 0.06,
     bg.col = "white",
-    bg.border = "grey80"
+    bg.border = "grey80",
+    panel.fun = function(x, y) {
+      chr <- CELL_META$sector.index
+      sub <- obs_t12_sorted[obs_t12_sorted$chr == chr, ]
+      if (nrow(sub) > 0) {
+        circos.points(sub$pos, rep(0.5, nrow(sub)), pch = 16,
+                      cex = tier_cex[as.character(sub$tier)],
+                      col = tier_colors[as.character(sub$tier)])
+      }
+    }
   )
 }
 
@@ -295,20 +291,44 @@ if (!is.null(sv_links) && nrow(sv_links) > 0) {
 title(main = sprintf("Kim-style Circos Plot: %s", opt$pair),
       cex.main = 1.2, font.main = 2)
 
-# Add legend
-legend_labels <- c("Predicted O2 (g1)", "Predicted T2 (g3)",
-                   "Tier 1: CBE off-target (in window)",
-                   "Tier 2: at predicted site",
-                   "Tier 3: C>T/G>A background",
-                   "Tier 4: non-CBE background",
-                   "CNV loss", "CNV gain", "SV link")
-legend_cols <- c("darkorange", "mediumpurple3",
-                 "red2", "darkorange",
-                 "grey70", "grey85",
-                 "blue3", "red3", "darkgreen")
-legend_pch <- c(15, 15, 16, 16, 16, 16, 15, 15, NA)
-legend_lty <- c(NA, NA, NA, NA, NA, NA, NA, NA, 1)
-legend_pt_bg <- c(NA, NA, NA, NA, NA, NA, NA, NA, NA)
+# Add legend — build dynamically based on which guides are active
+legend_labels <- c()
+legend_cols <- c()
+legend_pch <- c()
+legend_lty <- c()
+legend_pt_bg <- c()
+
+# Predicted site entries (only for active guides)
+if ("g1" %in% pair_guides) {
+  legend_labels <- c(legend_labels, "Predicted OCaR2 (g1)")
+  legend_cols <- c(legend_cols, "darkorange")
+  legend_pch <- c(legend_pch, 15)
+  legend_lty <- c(legend_lty, NA)
+  legend_pt_bg <- c(legend_pt_bg, NA)
+}
+if ("g3" %in% pair_guides) {
+  legend_labels <- c(legend_labels, "Predicted TPC2 (g3)")
+  legend_cols <- c(legend_cols, "mediumpurple3")
+  legend_pch <- c(legend_pch, 15)
+  legend_lty <- c(legend_lty, NA)
+  legend_pt_bg <- c(legend_pt_bg, NA)
+}
+
+# Tier 1+2 variant entries
+legend_labels <- c(legend_labels,
+                   "Tier 1: in editing window",
+                   "Tier 2: at predicted site")
+legend_cols <- c(legend_cols, "red2", "darkorange")
+legend_pch <- c(legend_pch, 16, 16)
+legend_lty <- c(legend_lty, NA, NA)
+legend_pt_bg <- c(legend_pt_bg, NA, NA)
+
+# CNV + SV entries
+legend_labels <- c(legend_labels, "CNV loss", "CNV gain", "SV link")
+legend_cols <- c(legend_cols, "blue3", "red3", "darkgreen")
+legend_pch <- c(legend_pch, 15, 15, NA)
+legend_lty <- c(legend_lty, NA, NA, 1)
+legend_pt_bg <- c(legend_pt_bg, NA, NA, NA)
 
 # Add on-target entry to legend if on-targets were provided
 if (!is.null(on_targets) && nrow(on_targets) > 0) {
