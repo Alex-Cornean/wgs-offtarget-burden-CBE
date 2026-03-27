@@ -343,6 +343,80 @@ clean-work:
 	@echo "    Cleaned: work/ and .nextflow*"
 
 # ------------------------------------------------------------------------------
+# Sensitivity Analyses (separate from main pipeline)
+# ------------------------------------------------------------------------------
+
+SENSITIVITY_DIR := analysis/sensitivity
+REFERENCE_FASTA := /Users/alexcornean/Documents/02_Projects/14_WGS/Homo_sapiens.GRCh38.dna.primary_assembly.fa
+
+# 4MM Cas-OFFinder files (user must provide these — run offline Cas-OFFinder on Helix)
+CASOFFINDER_G1_4MM := $(RESOURCES)/casoffinder/OCaR2-W76X_casoffinder_4mm_1DNA_1RNA.txt
+CASOFFINDER_G2_4MM := $(RESOURCES)/casoffinder/TPC1-e3-SD_casoffinder_4mm_1DNA_1RNA.txt
+CASOFFINDER_G3_4MM := $(RESOURCES)/casoffinder/TPC2-e5-SA_casoffinder_4mm_1DNA_1RNA.txt
+
+.PHONY: sensitivity-4mm homology-check safety-table sensitivity-all
+
+sensitivity-all: homology-check safety-table
+
+sensitivity-4mm:
+	@echo "==> Running 4MM sensitivity analysis"
+	@mkdir -p $(SENSITIVITY_DIR)/casoffinder_bed
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G1_4MM) --out $(SENSITIVITY_DIR)/casoffinder_bed/g1.4mm.bed \
+	  --label g1 --max-mismatches 4 --bulge-types X,DNA --canonical-only
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G2_4MM) --out $(SENSITIVITY_DIR)/casoffinder_bed/g2.4mm.bed \
+	  --label g2 --max-mismatches 4 --bulge-types X,DNA --canonical-only
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G3_4MM) --out $(SENSITIVITY_DIR)/casoffinder_bed/g3.4mm.bed \
+	  --label g3 --max-mismatches 4 --bulge-types X,DNA --canonical-only
+	cat $(SENSITIVITY_DIR)/casoffinder_bed/g1.4mm.bed $(SENSITIVITY_DIR)/casoffinder_bed/g3.4mm.bed \
+	  | bedtools sort > $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed
+	cat $(SENSITIVITY_DIR)/casoffinder_bed/g1.4mm.bed $(SENSITIVITY_DIR)/casoffinder_bed/g3.4mm.bed \
+	  | bedtools sort | bedtools merge -c 4 -o distinct > $(SENSITIVITY_DIR)/predict_off_4mm.bed
+	python scripts/classify_variants.py \
+	  --obs-variants $(ANALYSIS_CIRCOS)/O2-ko_vs_wt.obs_variants.tsv \
+	  --predicted-unmerged $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed \
+	  --editing-window $(EDITING_WINDOW) --pair O2-ko_vs_wt \
+	  --out $(SENSITIVITY_DIR)/O2-ko_vs_wt.classified_4mm.tsv
+	python scripts/classify_variants.py \
+	  --obs-variants $(ANALYSIS_CIRCOS)/O2T2-dko_vs_wt.obs_variants.tsv \
+	  --predicted-unmerged $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed \
+	  --editing-window $(EDITING_WINDOW) --pair O2T2-dko_vs_wt \
+	  --out $(SENSITIVITY_DIR)/O2T2-dko_vs_wt.classified_4mm.tsv
+	python scripts/compare_sensitivity.py \
+	  --classified-3mm $(ANALYSIS_CIRCOS)/O2-ko_vs_wt.classified_variants.tsv \
+	                   $(ANALYSIS_CIRCOS)/O2T2-dko_vs_wt.classified_variants.tsv \
+	  --classified-4mm $(SENSITIVITY_DIR)/O2-ko_vs_wt.classified_4mm.tsv \
+	                   $(SENSITIVITY_DIR)/O2T2-dko_vs_wt.classified_4mm.tsv \
+	  --predicted-3mm $(ANALYSIS_CIRCOS)/predict_off_3mm_unmerged.bed \
+	  --predicted-4mm $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed \
+	  --out $(SENSITIVITY_DIR)/sensitivity_comparison.tsv
+	@echo "    4MM sensitivity analysis complete"
+
+homology-check:
+	@echo "==> Running orthogonal guide homology check on HIGH-impact variants"
+	@mkdir -p $(SENSITIVITY_DIR)
+	python scripts/check_guide_homology.py \
+	  --coding-variants $(ANALYSIS_TABLES)/O2-ko_vs_wt.coding_variants.tsv \
+	                    $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.coding_variants.tsv \
+	  --guides g1:CATAGTCCCAGGCCACCTTC g3:AACCCTGCAAGATAGACGGG \
+	  --reference $(REFERENCE_FASTA) \
+	  --out $(SENSITIVITY_DIR)/guide_homology_check.tsv
+	@echo "    Homology check complete"
+
+safety-table: homology-check
+	@echo "==> Building consolidated safety variant table"
+	python scripts/build_safety_table.py \
+	  --coding-variants $(ANALYSIS_TABLES)/O2-ko_vs_wt.coding_variants.tsv \
+	                    $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.coding_variants.tsv \
+	  --depth-tables $(ANALYSIS_TABLES)/O2-ko_vs_wt.classified_with_depth.tsv \
+	                 $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.classified_with_depth.tsv \
+	  --homology $(SENSITIVITY_DIR)/guide_homology_check.tsv \
+	  --out $(SENSITIVITY_DIR)/safety_variants.tsv
+	@echo "    Safety table complete"
+
+# ------------------------------------------------------------------------------
 # Info
 # ------------------------------------------------------------------------------
 

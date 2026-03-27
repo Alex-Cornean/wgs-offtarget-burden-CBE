@@ -378,4 +378,98 @@ ggsave(funnel_fig_png, p_funnel, width = 7, height = 4, dpi = 300)
 cat(sprintf("  Saved: %s\n", funnel_fig_png))
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# Panel 5: Variant Landscape — Tier × AF × Impact
+# ══════════════════════════════════════════════════════════════════════════════
+cat("\n── Generating variant landscape plot ──\n")
+
+# Load variant-level tables for IMPACT annotation
+vl_o2 <- read.delim(sub("classified_with_depth", "variant_level.with_af",
+                         depth_o2_path), stringsAsFactors = FALSE)
+vl_o2t2 <- read.delim(sub("classified_with_depth", "variant_level.with_af",
+                           depth_o2t2_path), stringsAsFactors = FALSE)
+
+# Build lookup: variant_key -> IMPACT
+impact_lookup <- setNames(
+  c(vl_o2$IMPACT, vl_o2t2$IMPACT),
+  c(vl_o2$VARIANT_KEY, vl_o2t2$VARIANT_KEY)
+)
+
+# Prepare landscape data from classified_with_depth (dall already loaded)
+landscape <- dall %>%
+  filter(!is.na(tumor_AF), tumor_AF != ".", !is.na(tier), tier != ".") %>%
+  mutate(
+    tumor_AF = as.numeric(tumor_AF),
+    tier = as.integer(tier),
+    IMPACT = impact_lookup[variant_key]
+  ) %>%
+  filter(!is.na(tier), !is.na(tumor_AF))
+
+# Assign impact size category
+landscape <- landscape %>%
+  mutate(
+    impact_group = case_when(
+      IMPACT == "HIGH"     ~ "HIGH",
+      IMPACT == "MODERATE" ~ "MODERATE",
+      TRUE                 ~ "LOW/MODIFIER"
+    ),
+    impact_group = factor(impact_group,
+                          levels = c("HIGH", "MODERATE", "LOW/MODIFIER"))
+  )
+
+# Point sizes: HIGH = 3, MODERATE = 1, LOW/MODIFIER = 0.3
+impact_sizes <- c("HIGH" = 3, "MODERATE" = 1, "LOW/MODIFIER" = 0.3)
+
+# Tier colors
+tier_colors <- c("1" = "#d62728", "2" = "#ff7f0e", "3" = "#ffbb78", "4" = "#aec7e8")
+
+cat(sprintf("  Landscape data: %d variants\n", nrow(landscape)))
+cat(sprintf("  Impact breakdown: HIGH=%d, MODERATE=%d, LOW/MODIFIER=%d\n",
+            sum(landscape$impact_group == "HIGH"),
+            sum(landscape$impact_group == "MODERATE"),
+            sum(landscape$impact_group == "LOW/MODIFIER")))
+
+# Plot: one facet per clone
+set.seed(42)  # reproducible jitter
+# Create descriptive tier labels for x-axis
+tier_labels <- c("1" = "Tier 1\nEditing\nwindow",
+                 "2" = "Tier 2\nPredicted\nsite",
+                 "3" = "Tier 3\nCBE\nbackground",
+                 "4" = "Tier 4\nNon-CBE")
+
+p_landscape <- ggplot(landscape,
+                      aes(x = factor(tier), y = tumor_AF,
+                          size = impact_group, color = factor(tier))) +
+  geom_jitter(alpha = 0.25, width = 0.35, height = 0, shape = 16) +
+  scale_size_manual(values = impact_sizes, name = "VEP Impact") +
+  scale_x_discrete(labels = tier_labels) +
+  scale_color_manual(values = tier_colors, name = "Tier", guide = "none") +
+  scale_y_continuous(limits = c(0, 1.05), labels = percent_format(accuracy = 1)) +
+  facet_wrap(~clone, ncol = 2) +
+  labs(
+    x = NULL,
+    y = "Tumor Allele Fraction (AF)",
+    title = "Variant Landscape",
+    subtitle = "Point size reflects VEP functional impact; larger = more severe"
+  ) +
+  guides(
+    size = guide_legend(override.aes = list(alpha = 1, color = "grey30"))
+  ) +
+  theme_manuscript() +
+  theme(
+    panel.grid.major.x = element_blank(),
+    legend.position = "right",
+    legend.box = "vertical",
+    axis.text.x = element_text(size = 7, lineheight = 0.9)
+  )
+
+landscape_out <- file.path(outdir, "variant_landscape.pdf")
+ggsave(landscape_out, p_landscape, width = 10, height = 5.5, dpi = 300)
+cat(sprintf("  Saved: %s\n", landscape_out))
+
+landscape_png <- file.path(outdir, "variant_landscape.png")
+ggsave(landscape_png, p_landscape, width = 10, height = 5.5, dpi = 300)
+cat(sprintf("  Saved: %s\n", landscape_png))
+
+
 cat("\n═══ All panels generated ═══\n")

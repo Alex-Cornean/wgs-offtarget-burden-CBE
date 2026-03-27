@@ -1,0 +1,9 @@
+chr	pos	ref	alt	variant_key	class	substitution	tier	tier_label	at_predicted_site	predicted_guide	predicted_mismatches	predicted_strand	pos_in_protospacer	in_editing_window
+chr5	49599784	T	C	chr5:49599784:T:C	SNV	T>C	4	non_CBE_background	False	.	.	.	.	False
+chr5	49599795	C	A	chr5:49599795:C:A	SNV	C>A	4	non_CBE_background	False	.	.	.	.	False
+chr13	18211879	G	C	chr13:18211879:G:C	SNV	G>C	4	non_CBE_background	False	.	.	.	.	False
+chr16	34593457	A	T	chr16:34593457:A:T	SNV	A>T	4	non_CBE_background	False	.	.	.	.	False
+chr16	46386638	TG	AT	chr16:46386638:TG:AT	INDEL	.	4	non_CBE_background	False	.	.	.	.	False
+chr16	46387065	T	A	chr16:46387065:T:A	SNV	T>A	4	non_CBE_background	False	.	.	.	.	False
+chr16	46387078	T	C	chr16:46387078:T:C	SNV	T>C	4	non_CBE_background	False	.	.	.	.	False
+chr17	26604342	T	C	chr17:26604342:T:C	SNV	T>C	4	non_CBE_background	False	.	.	.	.	False
