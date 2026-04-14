@@ -1,3 +1,8 @@
+---
+output:
+  html_document: default
+  pdf_document: default
+---
 # QC Report: CBE Off-Target Burden Analysis
 
 **Date:** 2026-03-21

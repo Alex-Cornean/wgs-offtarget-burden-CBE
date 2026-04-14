@@ -416,6 +416,36 @@ safety-table: homology-check
 	  --out $(SENSITIVITY_DIR)/safety_variants.tsv
 	@echo "    Safety table complete"
 
+plot-homology:
+	@echo "==> Generating guide homology visualization"
+	Rscript scripts/plot_guide_homology.R \
+	  --homology $(SENSITIVITY_DIR)/guide_homology_check.tsv \
+	  --outdir $(ANALYSIS_FIGURES)
+	@echo "    Guide homology plot complete"
+
+plot-spectrum-r:
+	@echo "==> Generating mutation spectrum (R version)"
+	Rscript scripts/plot_mutation_spectrum.R \
+	  --classified $(ANALYSIS_CIRCOS)/O2-ko_vs_wt.classified_variants.tsv \
+	               $(ANALYSIS_CIRCOS)/O2T2-dko_vs_wt.classified_variants.tsv \
+	  --trinuc-summary $(ANALYSIS_TABLES)/O2-ko_vs_wt.trinuc_context_summary.tsv \
+	                   $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.trinuc_context_summary.tsv \
+	  --labels "O2-ko" "O2T2-dko" \
+	  --outdir $(ANALYSIS_FIGURES)
+	@echo "    Mutation spectrum (R) complete"
+
+plot-panels:
+	@echo "==> Generating manuscript panels"
+	Rscript scripts/plot_manuscript_panels.R \
+	  --depth-o2 $(ANALYSIS_TABLES)/O2-ko_vs_wt.classified_with_depth.tsv \
+	  --depth-o2t2 $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.classified_with_depth.tsv \
+	  --odds-ratio $(ANALYSIS_TABLES)/odds_ratio_summary.tsv \
+	  --outdir $(ANALYSIS_FIGURES)
+	@echo "    Manuscript panels complete"
+
+figures: plot-panels plot-homology plot-spectrum-r
+	@echo "==> All figures generated"
+
 # ------------------------------------------------------------------------------
 # Info
 # ------------------------------------------------------------------------------

@@ -80,9 +80,10 @@ Null model: equal probability (1/6) for each of 6 pyrimidine-normalized substitu
 | TCC>TTC | 14.6% | 14.4% |
 | CCA>CTA | 13.4% | 13.3% |
 | CCC>CTC | 10.0% | 10.3% |
+| AC context (all) | 1.1% | 0.8% |
 | GC context (all) | <3% | <3% |
 
-TC motif: ~40%, CC motif: ~41-42%, GC: <3%. Consistent with rAPOBEC1-based deaminase (evoBE4max).
+TC motif: ~40%, CC motif: ~41-42%, AC: ~1%, GC: <3%. Consistent with rAPOBEC1-based deaminase (evoBE4max). The low AC context frequency (O2-ko: 1.1%, O2T2-dko: 0.8%) confirms minimal editing at non-preferred motifs.
 
 ### Variant Overlap Between Clones
 
@@ -135,54 +136,88 @@ Tier 2 coding variants are at on-target sites (intended editing).
 
 ## Figures
 
-### Main Figure 1: Genome-Wide Off-Target Assessment
+### Main Figure 1: Off-Target Burden Analysis of CBE-Edited hiPSC Clones
 
-Suggested layout (2/3 A4 page, min 7pt font, assembled in Illustrator):
+Assembled in Illustrator on A4. Clone colors: O2-ko=#D1D3D4, O2T2-dko=#59595C.
 
-**Panel A — Circos plot (O2-ko)**
-- File: `analysis/figures/O2-ko_vs_wt.circos.pdf`
-- Layers (outside→inside): chromosome ideogram with on-target markers (red triangles), predicted off-target windows (orange=OCaR2/g1), Tier 1+2 observed variants (red=Tier 1, orange=Tier 2), CNV segments (blue=loss, red=gain), SV links (green arcs)
-- Shows: 138 predicted sites (g1 only), 1 on-target marker (chr6), 3 Tier 1+2 variants, 9 CNV segments, 16 SV links
+**Panel A — 6-class mutation spectrum** (full width)
+- Source: `analysis/figures/mutation_spectrum.pdf` (top panel only, split in Illustrator; height compressed ~50%)
+- 6-class mutation spectrum bar chart (C>A, C>G, C>T, T>A, T>C, T>G) for both clones
+- Message: C>T dominance at 92.9% (O2-ko) / 95.4% (O2T2-dko) confirms CBE signature
 
-**Panel B — Circos plot (O2T2-dko)**
-- File: `analysis/figures/O2T2-dko_vs_wt.circos.pdf`
-- Same layers but with both guides: 212 predicted sites (g1 orange + g3 purple), 2 on-target markers (chr6+chr11), 6 Tier 1+2 variants, 17 CNV segments, 28 SV links
+**Panel B — Variant landscape** (full width)
+- File: `analysis/figures/variant_landscape.pdf`
+- Scatter plot: AF (y-axis) vs Tier (x-axis, reversed: Tier 4 → Tier 1)
+- Point color = VEP IMPACT (HIGH=#dd1c77, MODERATE=#c994c7, LOW/MODIFIER=#e7e1ef)
+- Point opacity = Tier (1.0/0.8/0.6/0.4); point size = impact severity
+- Gene labels on Tier 1+2 and clonal HIGH Tier 1-3 (AF >= 0.4). On-target sites have 1pt stroke added in Illustrator.
+- Faceted by clone
 
-**Panel C — Mutation spectrum**
-- File: `analysis/figures/mutation_spectrum.pdf`
-- Top: 6-class mutation spectrum bar chart (C>A, C>G, C>T, T>A, T>C, T>G) for both clones
-- Bottom: 16-bin trinucleotide context (NCC>NTC) bar chart
-- Shows C>T dominance (>92%) and TC/CC motif enrichment
-
-**Panel D — IGV screenshots** (pending full-depth CRAMs from Helix)
-- On-target locus: OCaR2/chr6 showing homozygous editing (AF>0.95)
-- Off-target locus: chr17:29,607,330 showing heterozygous hit (AF~0.48)
-
-### Supplementary Figure S1: Variant Classification & Overlap
-
-**Panel A — Filtering funnel**
-- File: `analysis/figures/filtering_funnel.pdf` + `analysis/figures/filtering_funnel.tsv`
-- Horizontal bar chart: Total variants → CBE signature → at predicted OT → in editing window → coding impact
-- Both clones side-by-side
-
-**Panel B — C>T odds ratio**
-- File: `analysis/figures/odds_ratio_barplot.pdf`
-- Bar chart with 95% CI error bars, dashed line at OR=1 (null)
-- O2-ko: 65.7x, O2T2-dko: 104.5x
-
-**Panel C — Venn diagram**
+**Panel C — Venn diagram** (~2/5 width)
 - File: `analysis/figures/venn_overlap.pdf`
-- Proportional Euler diagram showing O2-ko unique (9,103), O2T2-dko unique (17,513), shared (73, 0.3%)
+- Proportional Euler diagram: O2-ko unique (9,103), O2T2-dko unique (17,513), shared (73, 0.3%)
+- Each region annotated with HIGH-impact variant count
+- Message: clones are independent, stochastic origin
 
-### Supplementary Figure S2: Read Depth & Allele Fraction
+**Panel D — Filtering funnel** (~3/5 width, next to Panel C)
+- File: `analysis/figures/filtering_funnel.pdf` (86mm × 80mm)
+- Horizontal bar chart: Total → CBE signature → Tier 1+2 → HIGH at Tier 1+2
+- Pseudo-log scale
+- Message: 17,586 → 6 → 2
 
-**Panel A — Depth distribution by tier**
-- File: `analysis/figures/depth_distribution.pdf`
-- Boxplots of tumor DP and AF stratified by tier (Tier 1+2 vs Tier 3 vs Tier 4)
+### Supplementary Figure S1
 
-**Panel B — Table: Tier 1+2 variant details with depth**
-- Data in QC report Section 6
-- All Tier 1+2 variants with DP, AD, AF for tumor and normal
+**Panel A — Circos plots** (full width)
+- Files: `analysis/figures/O2-ko_vs_wt.circos.pdf`, `analysis/figures/O2T2-dko_vs_wt.circos.pdf`
+- Layers: chromosome ideogram + on-target markers, predicted OT windows (orange=g1, purple=g3), Tier 1+2 variants, CNV segments, SV links
+
+**Panel A' — Circos legend** (~1/4 width)
+
+**Panel B — Orthogonal Guide Homology** (~3/4 width, next to A')
+- File: `analysis/figures/guide_homology_dotplot.pdf` (120mm × 40mm)
+- Strip/dot plot: min mismatches to nearest guide for 66 HIGH-impact variants
+- On-target (0 MM) labeled; shaded Cas9 editing range (0-5 MM, based on Hsu et al. 2013; Tsai et al. 2015)
+- Key finding: all off-target HIGH-impact variants >= 8 mismatches
+
+**Panel C — Trinucleotide Context** (full width)
+- File: `analysis/figures/trinuc_context.pdf` (compressed height)
+- 16-bin NCC>NTC bar chart, alternating 5' base shading
+- TC/CC motif enrichment (~40-42% each), low AC (1.1%/0.8%)
+
+### Supplementary Figure S2
+
+**Panel A — Read Depth & Allele Fraction** (~3/4 width)
+- File: `analysis/figures/depth_distribution.pdf` (110mm × 60mm)
+- Violin + jitter of DP and AF by tier (Tier 4 | Tier 3 | Tier 1+2)
+
+**Panel B — C>T Odds Ratio** (~1/4 width, next to A)
+- File: `analysis/figures/odds_ratio_barplot.pdf` (40mm × 60mm)
+- Bar chart with 95% CI, O2-ko: 65.7x, O2T2-dko: 104.5x
+
+**Panel C — IGV: OCaR2 on-target** (full width)
+- On-target locus chr6:44,135,019-44,135,042
+
+**Panel D — IGV: TPC2 on-target** (full width)
+- On-target locus chr11:69,057,535-69,057,558
+
+### Supplementary Figure S3: IGV Off-Target Sites (I)
+
+**Panel A — ASS1 splice_acceptor** (full width)
+- HIGH-impact stochastic CBE variant, ClinVar Likely_pathogenic
+
+**Panel B — ADAMTS13 missense** (full width)
+- HIGH-impact stochastic CBE variant
+
+### Supplementary Figure S4: IGV Off-Target Sites (II)
+
+**Panel A — chr17:29,606,830-29,607,830** (full width)
+- O2-ko Tier 1 G>A off-target
+
+**Panel B — chr1:159,653,707-159,654,707** (full width)
+- O2T2-dko Tier 2 CCC>TTT off-target indel
+
+**Panel C — chr15:64,141,083-64,141,087** (full width)
+- O2T2-dko Tier 2 GG>AA (two sections combined)
 
 ---
 
@@ -190,9 +225,11 @@ Suggested layout (2/3 A4 page, min 7pt font, assembled in Illustrator):
 
 ### Sample Preparation & Sequencing
 
-hiPSC clones were generated using evoBE4max cytosine base editor with guide RNAs targeting OCaR2/TMEM63B (g1/O2-3: CATAGTCCCAGGCCACCTTC, chr6) and TPC2/TPCN2 (g3/T2-1: AACCCTGCAAGATAGACGGG, chr11). Single-knockout (O2-ko, g1 only) and double-knockout (O2T2-dko, g1+g3) clones were expanded alongside matched wild-type control. Genomic DNA was extracted and subjected to whole-genome sequencing on Illumina platform (paired-end reads).
+hiPSC clones were generated using evoBE4max cytosine base editor with guide RNAs targeting OCaR2/TMEM63B (g1/O2-3: CATAGTCCCAGGCCACCTTC, chr6) and TPC2/TPCN2 (g3/T2-1: AACCCTGCAAGATAGACGGG, chr11). Single-knockout (O2-ko, g1 only) and double-knockout (O2T2-dko, g1+g3) clones were expanded alongside matched wild-type control.
 
-[USER: Please fill in library prep kit, read length, target coverage, sequencing platform model]
+Genomic DNA was extracted from hiPSC pellets stored at −80 °C using the Monarch Genomic DNA Purification Kit (New England Biolabs, #T3010). DNA was quantified using the Qubit dsDNA BR Assay (68.5, 53.4, and 87.8 ng/µl for wt, O2-ko, and O2T2-dko, respectively). DNA integrity was confirmed by Agilent Genomic DNA ScreenTape analysis (DIN 7.6–8.5, fragment sizes 205–>60,000 bp).
+
+Whole-genome sequencing was performed by Azenta Life Sciences (GENEWIZ Germany) using their Short-Read Human WGS service on an Illumina NovaSeq platform (2×150 bp paired-end, 30× target coverage).
 
 ### Bioinformatics Analysis Pipeline
 
@@ -211,14 +248,15 @@ Circular genome plots were generated using the R package circlize, integrating p
 | Tool | Version |
 |------|---------|
 | nf-core/sarek | 3.7.1 |
-| GATK Mutect2 | (bundled with sarek) |
+| GATK (Mutect2, BQSR) | 4.x (bundled with sarek) |
+| BWA-MEM | 0.7.x (bundled with sarek) |
 | Manta | (bundled with sarek) |
 | CNVKit | (bundled with sarek) |
 | Ensembl VEP | 115 |
-| ClinVar | (current at time of analysis) |
+| ClinVar | 2025 release |
 | COSMIC | v103 |
-| Cas-OFFinder | (version used for prediction) |
-| R / circlize | (version on analysis machine) |
+| Cas-OFFinder | 2.4 (web) / 3.0 (offline, bulge verification) |
+| R / ggplot2 / circlize | 4.x / 3.x / 0.4.x |
 | Reference genome | GRCh38 (Ensembl primary assembly) |
 
 ### Key Reference
@@ -235,7 +273,7 @@ SNP-array karyotyping was performed across edited clones to assess genome integr
 
 This is consistent with the WGS CNVKit findings. The chr2p duplication in O2-ko should be noted in the manuscript and cross-referenced with the WGS CNV data.
 
-[USER: Please provide the SNP-array platform, software used for CNV calling, and whether this duplication overlaps any genes of interest or predicted off-target sites]
+[TODO: Add SNP-array platform, CNV calling software, and overlap assessment with predicted off-target sites]
 
 ---
 
@@ -251,7 +289,7 @@ Including RNA bulges expanded the search from 420 to 1,493 predicted sites. **Ti
 
 ### 4MM Mismatch Sensitivity
 
-[PENDING: Awaiting Cas-OFFinder re-run at ≤4 mismatches. Results will be added here.]
+Not pursued. The orthogonal guide homology check (see below) provides stronger evidence that no HIGH-impact variants are guide-directed, making additional mismatch threshold expansion unnecessary.
 
 ### Orthogonal Guide Homology Check (Prediction-Free)
 

@@ -1,0 +1,5 @@
+# Smoke test: quick end-to-end run on downsampled data
+input: "samplesheets/smoke.csv"
+outdir: "results_smoke_mpileup"
+genome: "GATK.GRCh38"
+tools: "mpileup"

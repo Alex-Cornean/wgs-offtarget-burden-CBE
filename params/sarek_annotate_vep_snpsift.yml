@@ -1,0 +1,24 @@
+input: "samplesheets/annotate_mutect2_vcfs.csv"
+outdir: "results_smoke_annotated"
+genome: "GATK.GRCh38"
+
+# Only do annotation (no remapping etc.)
+step: "annotate"
+
+# Run VEP + SnpSift (SnpSift is what we use for ClinVar/COSMIC VCF cross-reference here)
+tools: "vep,snpsift"
+
+# Cache handling: either point to a persistent cache, or let it live under outdir/cache
+download_cache: true
+outdir_cache: "resources/cache"
+vep_cache: "resources/cache/vep_cache"
+
+# For human GRCh38
+vep_species: "homo_sapiens"
+vep_genome: "GRCh38"
+# Match to the VEP version bundled in the pipeline release you're using (3.7.1 defaults VEP in its tool stack)
+# If you want to be explicit and consistent, set the cache version you intend to use:
+vep_cache_version: 115
+
+# SnpSift database list (ClinVar + COSMIC)
+snpsift_databases: "resources/annotation/snpsift/snpsift_databases.csv"
