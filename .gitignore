@@ -130,8 +130,13 @@ venv/
 .pytest_cache/
 
 ############################
-# Cluster-specific configs (local overrides only)
+# Cluster-specific (kept in private deploy repo)
 ############################
+conf/helix.config
+submit_sarek.sh
+params/sarek_helix*.yml
+samplesheets/helix_full.csv
+SETUP_COMPLETE.md
 conf/*_local.config
 *_local.yml
 *_local.yaml

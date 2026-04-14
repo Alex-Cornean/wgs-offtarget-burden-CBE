@@ -60,18 +60,9 @@ make annotate
 make tables burden tracks plot qc
 ```
 
-### 4. Run Pipeline (Helix HPC Cluster)
-```bash
-# Replace <WS_PATH> placeholders with workspace path
-WS_CBE="$(ws_find wgs_cbe)"
-sed -i "s|<WS_PATH>|${WS_CBE}|g" params/sarek_helix.yml params/sarek_helix_annotate.yml samplesheets/helix_full.csv
+### 4. Run Pipeline (HPC Cluster)
 
-# Submit variant calling
-sbatch submit_sarek.sh params/sarek_helix.yml
-
-# After completion, submit annotation
-sbatch submit_sarek.sh params/sarek_helix_annotate.yml
-```
+For HPC deployment with SLURM + Singularity, see the [Helix Cluster Template](docs/protocols/HELIX_CLUSTER.template.md) or the private deployment companion repo (available to collaborators).
 
 ---
 
@@ -97,7 +88,7 @@ Override the default pair: `make PAIR=240702-hiPSC-O2T2dko-111_vs_240702-hiPSC-w
 ## Documentation
 
 - **[Full Protocol](docs/protocols/FULL_PROTOCOL.md)** -- Complete reproducibility guide
-- **[Helix Cluster Guide](docs/protocols/HELIX_CLUSTER.md)** -- HPC deployment with SLURM + Singularity
+- **[HPC Cluster Template](docs/protocols/HELIX_CLUSTER.template.md)** -- Template for HPC deployment with SLURM + Singularity
 
 ---
 
@@ -109,16 +100,12 @@ Override the default pair: `make PAIR=240702-hiPSC-O2T2dko-111_vs_240702-hiPSC-w
 ├── Makefile                     # One-command workflow automation
 ├── docs/protocols/              # Comprehensive protocols
 │   ├── FULL_PROTOCOL.md         # Full reproducibility guide
-│   └── HELIX_CLUSTER.md         # Helix cluster deployment
+│   └── HELIX_CLUSTER.template.md  # HPC deployment template
 ├── conf/                        # Nextflow configs
-│   ├── base.config              # Local Docker config
-│   └── helix.config             # SLURM + Singularity config
+│   └── base.config              # Local Docker config
 ├── params/                      # Pipeline parameter files
 │   ├── sarek_smoke_kim_circos.yml  # Smoke test (local)
-│   ├── sarek_helix.yml          # Full-depth (Helix)
-│   ├── sarek_annotate_vep_custom.yml  # Annotation (local)
-│   └── sarek_helix_annotate.yml # Annotation (Helix)
-├── submit_sarek.sh              # SLURM batch submission script
+│   └── sarek_annotate_vep_custom.yml  # Annotation (local)
 ├── samplesheets/                # Input samplesheets
 ├── scripts/                     # Post-processing scripts
 │   ├── build_burden_summary.py  # Burden summary (SNVs, indels, C>T)
@@ -152,7 +139,7 @@ Override the default pair: `make PAIR=240702-hiPSC-O2T2dko-111_vs_240702-hiPSC-w
 - **Kim-style circular plots** (R/circlize): predicted windows, observed variants, CNVs, SVs, on-target markers
 - **QC reports**: CBE signature fraction, impact breakdown, ClinVar hits, coding variant table
 - **Makefile automation**: one-command runs for the full workflow
-- **Helix cluster deployment**: SLURM + Singularity configs, batch submission
+- **HPC deployment template**: SLURM + Singularity config template for cluster deployment
 
 ---
 
