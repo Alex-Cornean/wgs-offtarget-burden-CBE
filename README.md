@@ -19,6 +19,7 @@ This repository provides a wrapper around [nf-core/sarek](https://nf-co.re/sarek
 - Apply **Kim et al. 2025 filtering criteria** (biallelic, DP>=15, alt reads>=5, no germline)
 - Generate **Kim-style circular plots** integrating SNVs, SVs, CNVs, predicted/on-target sites
 - Produce **QC reports** with go/no-go gates and coding variant tables for manual review
+- Visually validate Tier 1+2 variants using **IGV-Web** for read-level confirmation
 
 ### Cell Lines
 - **O2-ko** (OCaR2 knockout) vs. wild-type

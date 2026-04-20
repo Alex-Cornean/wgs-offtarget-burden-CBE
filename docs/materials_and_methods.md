@@ -57,7 +57,7 @@ C>T mutation enrichment was quantified as an odds ratio relative to a null model
 
 ## Visualization
 
-Circular genome plots integrating predicted off-target windows, observed Tier 1+2 variants, CNV segments, and structural variant breakpoint links were generated using the R package circlize (Gu et al., 2014). All other manuscript figures (mutation spectra, variant landscape, filtering funnels, read depth distributions, variant overlap diagrams) were generated using ggplot2 (Wickham, 2016) in R. Tier 1 and Tier 2 variants were visually inspected in the Integrative Genomics Viewer (IGV) (Robinson et al., 2011) to confirm read-level support.
+Circular genome plots integrating predicted off-target windows, observed Tier 1+2 variants, CNV segments, and structural variant breakpoint links were generated using the R package circlize (Gu et al., 2014). All other manuscript figures (mutation spectra, variant landscape, filtering funnels, read depth distributions, variant overlap diagrams) were generated using ggplot2 (Wickham, 2016) in R. Tier 1 and Tier 2 variants were visually inspected using the IGV-Web application (v2.4.3; Robinson et al., 2011) to confirm read-level support, including assessment of mapping quality, read strand balance, and absence of artifact signatures.
 
 ## Software Versions
 
@@ -72,7 +72,14 @@ Circular genome plots integrating predicted off-target windows, observed Tier 1+
 | ClinVar | 2025 release |
 | COSMIC | v103 |
 | Cas-OFFinder | 2.4 (web) / 3.0 (offline, bulge verification) |
-| R / ggplot2 / circlize | 4.x / 3.x / 0.4.x |
+| R | 4.2.1 |
+| ggplot2 | 3.5.1 |
+| circlize | 0.4.15 |
+| patchwork | 1.2.0 |
+| ggrepel | 0.9.2 |
+| eulerr | 7.0.0 |
+| IGV-Web | 2.4.3 |
+| Python | 3.9.6 (standard library only) |
 | Reference genome | GRCh38 (Ensembl primary assembly) |
 
 ## References

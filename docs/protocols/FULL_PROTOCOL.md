@@ -669,6 +669,21 @@ python scripts/compute_overlap_stats.py \
 - `n_predicted_sites`: Total predicted off-target windows
 - `n_predicted_with_hit_approx`: Predicted sites with ≥1 observed variant
 
+### 8. Visual Validation (IGV)
+
+All Tier 1+2 variants (on-target and off-target) should be visually inspected using [IGV-Web](https://igv.org/app/) (v2.4.3) to confirm read-level support.
+
+1. Load the recalibrated BAMs for both the edited clone and the matched wild-type control.
+2. Navigate to each Tier 1+2 variant position.
+3. Confirm the following:
+   - The alternate allele is supported by high-quality reads (mapping quality ≥20, base quality ≥20) in the clone.
+   - Reads supporting the variant show balanced strand representation (no strong strand bias).
+   - Reads are properly paired with expected insert sizes.
+   - The variant is absent in the wild-type control at that position.
+   - No evidence of systematic alignment artifacts (e.g., soft-clipping, supplementary alignments, clustered mismatches).
+
+Export screenshots for inclusion in supplementary figures.
+
 ---
 
 ## HPC Cluster Deployment
