@@ -62,7 +62,7 @@ CASOFFINDER_G3 := $(RESOURCES)/casoffinder/TPC2-e5-SA_casoffinder_3mm_1DNA_1RNA.
 EDITING_WINDOW ?= 3,10
 
 # Phony targets
-.PHONY: all help clean clean-work stage3 annotate tables burden tracks plot qc classify
+.PHONY: all help clean clean-work stage3 annotate tables burden tracks plot qc classify zenodo-vcf
 .PHONY: tracks-obs tracks-overlap tracks-sv tracks-cnv tracks-predicted
 
 # Default target
@@ -88,6 +88,7 @@ help:
 	@echo "  tracks-cnv      - Generate CNV segments track (CNVKit)"
 	@echo "  plot            - Generate Kim-style circular plot"
 	@echo "  qc              - Generate QC summary + coding variants table"
+	@echo "  zenodo-vcf      - Prepare Kim-filtered, normal-stripped VCFs for Zenodo"
 	@echo "  clean           - Remove analysis outputs (keep pipeline results)"
 	@echo "  clean-work      - Remove Nextflow work directory"
 	@echo ""
@@ -330,6 +331,18 @@ $(QC_SUMMARY) $(QC_CODING): $(VARIANT_TABLE) $(OBS_VARIANTS_TSV) $(OVERLAP_TSV) 
 
 # ------------------------------------------------------------------------------
 # Cleanup
+# ------------------------------------------------------------------------------
+
+# ------------------------------------------------------------------------------
+# Zenodo VCF Deposit
+# ------------------------------------------------------------------------------
+
+zenodo-vcf:
+	@echo "==> Preparing Kim-filtered VCFs for Zenodo deposition"
+	@echo "    Applying Kim et al. 2025 filters + stripping normal sample column"
+	bash scripts/prepare_zenodo_vcf.sh $(RESULTS_ANNOTATED)
+	@echo "    Upload analysis/zenodo/*.vcf.gz + README_zenodo.md to Zenodo"
+
 # ------------------------------------------------------------------------------
 
 clean:
