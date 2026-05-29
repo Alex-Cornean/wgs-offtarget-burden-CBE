@@ -119,13 +119,15 @@ Override the default pair: `make PAIR=240702-hiPSC-O2T2dko-111_vs_240702-hiPSC-w
 │   │   └── manta_to_links.py    # Manta BND to circlize links
 │   └── plot_kim_circlize.R      # Kim-style circular genome plot
 ├── analysis/                    # Derived tables/figures
-│   ├── tables/                  # Variant tables, burden, QC
-│   ├── circos/                  # Predicted/observed BED, on-target sites
+│   ├── tables/                  # Burden and QC summaries (variant-level tables not committed — see below)
+│   ├── circos/                  # Predicted off-target BED tracks, on-target sites
 │   ├── circlize_inputs/         # SV links, CNV segments
 │   └── figures/                 # Circos PDFs
 ├── resources/                   # External resources (NOT committed)
 └── results_*/                   # Pipeline outputs (NOT committed)
 ```
+
+> **Data availability note:** Variant-level tables (`*.classified_with_depth.tsv`, `*.coding_variants.tsv`, `*.obs_variants.tsv`, etc.) contain sample-level genomic data and are not committed to this repository. They can be regenerated from the Zenodo VCF deposit (see Data Availability in the manuscript) by running `make classify` after downloading the filtered VCFs.
 
 ---
 

@@ -142,8 +142,18 @@ conf/*_local.config
 *_local.yaml
 
 ############################
-# Large analysis outputs (not committed)
+# Variant-level tables (re-identifiable; regenerate from Zenodo VCFs via make classify)
 ############################
+analysis/tables/*.classified_with_depth.tsv
 analysis/tables/*.variant_level.tsv
 analysis/tables/*.variant_level.with_af.tsv
+analysis/tables/*.coding_variants.tsv
+analysis/circos/*.classified_variants.tsv
+analysis/circos/*.obs_variants.tsv
+analysis/circos/*.obs_variants.in_predicted.tsv
+analysis/circos/*.obs_variants.bed
+analysis/sensitivity/*.classified_*.tsv
+analysis/sensitivity/safety_variants.tsv
+analysis/zenodo/*.vcf.gz
+analysis/zenodo/*.vcf.gz.tbi
 null/
