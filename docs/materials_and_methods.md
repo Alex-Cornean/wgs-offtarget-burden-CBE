@@ -61,6 +61,8 @@ Circular genome plots integrating predicted off-target windows, observed Tier 1+
 
 ## Software Versions
 
+The analysis pipeline and all post-processing scripts are archived at https://doi.org/10.5281/zenodo.20506480.
+
 | Tool | Version |
 |------|---------|
 | nf-core/sarek | 3.7.1 |

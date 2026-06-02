@@ -3,6 +3,7 @@
 [![Nextflow](https://img.shields.io/badge/nextflow-%E2%89%A522.10.0-23aa62.svg)](https://www.nextflow.io/)
 [![nf-core/sarek](https://img.shields.io/badge/nf--core-sarek%20v3.7.1-blue.svg)](https://nf-co.re/sarek/3.7.1)
 [![DOI](https://img.shields.io/badge/Reference-Kim%20et%20al.%202025-orange.svg)](https://doi.org/10.1038/s12276-025-01422-3)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20506480.svg)](https://doi.org/10.5281/zenodo.20506480)
 
 A reproducible workflow for quantifying unwanted off-target edits in genome-edited cell lines using whole-genome sequencing, following the approach described in [Kim et al. (2025)](https://doi.org/10.1038/s12276-025-01422-3).
 

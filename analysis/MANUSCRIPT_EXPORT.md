@@ -332,6 +332,7 @@ Notable variants requiring manual review:
 
 ## Data Availability
 
-- Code and analysis pipeline: https://github.com/Alex-Cornean/wgs-offtarget-burden-CBE
-- Raw sequencing data: [accession pending]
-- Processed variant tables: included in repository under `analysis/`
+- **Analysis pipeline (code archive):** https://doi.org/10.5281/zenodo.20506480
+- **GitHub repository:** https://github.com/Alex-Cornean/wgs-offtarget-burden-CBE
+- **Processed VCF files (Kim-filtered, normal column removed):** [Zenodo VCF deposit DOI — pending upload]
+- **Raw sequencing data:** Cannot be deposited per MTA with Greenstone Biosciences (GSB-L15 line).
