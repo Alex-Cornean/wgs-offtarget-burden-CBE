@@ -1,0 +1,2 @@
+pair	n_total	n_snv	n_indel	n_ct	n_ga	n_cbe_signature	frac_cbe_among_snv	n_clinvar_hit	n_cosmic_hit	n_protein_altering	vaf_n_nonmissing	vaf_mean	vaf_median	vaf_p10	vaf_p90	callable_bases	callable_Gb	snv_per_callable_Gb	indel_per_callable_Gb	cbe_signature_per_callable_Gb
+DeamCtrl	211191	97206	113985	12248	13486	25734	0.26473674464539226	172	6281	1208	20255	0.2155051586274994	0.188	0.107	0.371	2683623780	2.68362378	36221.91781293576	42474.284528809774	9589.27260660956

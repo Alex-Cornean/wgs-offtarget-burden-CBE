@@ -1,0 +1,2 @@
+pair	total_somatic_snv	total_somatic_indel	cbe_signature_count	cbe_signature_fraction	tier1_cbe_offtarget	tier2_at_predicted	tier3_cbe_background	tier4_non_cbe	tier1_coding	tier2_coding	n_missense	n_stop_gained	n_frameshift	n_splice	n_high_impact	n_moderate_impact	n_clinvar_pathogenic	n_overlap_predicted	n_predicted_sites	n_predicted_with_hits	decision	flags
+DeamCtrl	765	260	218	0.2850	0	0	218	807	0	0	56	15	25	14	47	68	0	0	212	0	CAUTION	CAUTION: 54 critical HIGH-impact variants (stop/fs/splice)

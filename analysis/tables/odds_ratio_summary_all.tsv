@@ -1,0 +1,6 @@
+label	total_snvs	ct_count	ct_fraction	odds_ratio	ci_lower	ci_upper	fold_enrichment
+O2-sKO_1	9027	8389	92.9	65.7	59.6	72.5	5.6
+O2T2-dKO	17417	16622	95.4	104.5	96.4	113.4	5.7
+DeamCtrl	765	218	28.5	2.0	1.6	2.5	1.7
+O2T1T2-tKO	962	276	28.7	2.0	1.6	2.5	1.7
+O2-sKO_2	18572	18033	97.1	167.3	152.3	183.8	5.8

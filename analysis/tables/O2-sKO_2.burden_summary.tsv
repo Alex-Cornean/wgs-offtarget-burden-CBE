@@ -1,0 +1,2 @@
+pair	n_total	n_snv	n_indel	n_ct	n_ga	n_cbe_signature	frac_cbe_among_snv	n_clinvar_hit	n_cosmic_hit	n_protein_altering	vaf_n_nonmissing	vaf_mean	vaf_median	vaf_p10	vaf_p90	callable_bases	callable_Gb	snv_per_callable_Gb	indel_per_callable_Gb	cbe_signature_per_callable_Gb
+O2-sKO_2	225057	114213	110844	21647	24067	45714	0.40025216043707806	209	6993	1134	23232	0.21054874681473829	0.181	0.108	0.36	2731313301	2.731313301	41816.147550038964	40582.67499353418	16737.003398058725

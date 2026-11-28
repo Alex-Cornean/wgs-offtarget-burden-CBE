@@ -2,11 +2,11 @@
 
 ## DNA Extraction and Quality Control
 
-Genomic DNA was extracted from hiPSC pellets stored at −80 °C using the Monarch Genomic DNA Purification Kit (New England Biolabs, #T3010) according to the manufacturer's instructions. DNA was quantified using the Qubit dsDNA BR Assay (Thermo Fisher Scientific), yielding concentrations of 68.5 ng/µl (wild-type), 53.4 ng/µl (O2-ko), and 87.8 ng/µl (O2T2-dko). DNA integrity was assessed using the Agilent Genomic DNA ScreenTape assay on an Agilent TapeStation system. All samples showed high-molecular-weight DNA with DNA Integrity Numbers (DIN) of 7.6 (wild-type), 8.1 (O2-ko), and 8.5 (O2T2-dko), and fragment sizes ranging from 205 to >60,000 bp, confirming suitability for whole-genome sequencing library preparation.
+Genomic DNA was extracted from hiPSC pellets stored at −80 °C using the Monarch Genomic DNA Purification Kit (New England Biolabs, #T3010) according to the manufacturer's instructions. DNA was quantified using the Qubit dsDNA BR Assay (Thermo Fisher Scientific), yielding concentrations of 68.5 ng/µl (wild-type), 53.4 ng/µl (O2-sKO_1), and 87.8 ng/µl (O2T2-dKO). DNA integrity was assessed using the Agilent Genomic DNA ScreenTape assay on an Agilent TapeStation system. All samples showed high-molecular-weight DNA with DNA Integrity Numbers (DIN) of 7.6 (wild-type), 8.1 (O2-sKO_1), and 8.5 (O2T2-dKO), and fragment sizes ranging from 205 to >60,000 bp, confirming suitability for whole-genome sequencing library preparation.
 
 ## Whole-Genome Sequencing
 
-Whole-genome sequencing was performed by Azenta Life Sciences (GENEWIZ Germany) using their Short-Read Human Whole-Genome Sequencing service. Sequencing was carried out on an Illumina NovaSeq platform (2×150 bp paired-end reads), targeting a mean genome coverage of 30×.
+Whole-genome sequencing was performed by Azenta Life Sciences (GENEWIZ Germany) using their Short-Read Human Whole-Genome Sequencing service. Sequencing was carried out on an Illumina NovaSeq platform (2×150 bp paired-end reads), targeting a mean genome coverage of 30×. **WGS was generated for five edited hiPSC clones — two evoBE4max OCaR2 single-knockout clones (O2-sKO clones 1 and 2), the evoBE4max OCaR2/TPC2 double-knockout clone (O2T2-dKO), the CBE-T1.46 OCaR2/TPC1/TPC2 triple-knockout clone (O2T1T2-tKO), and a transfection-matched deaminase control (exposed to the OCaR2 guide and evoBE4max but wild-type at the OCaR2 locus) — each alongside the matched parental wild-type line. Clone identity was verified directly from the WGS data by confirming the expected on-target edits at each intended guide locus prior to all downstream analyses.**
 
 ## Bioinformatics Analysis
 
@@ -20,7 +20,7 @@ Structural variants were called using Manta (Chen et al., 2016), and copy number
 
 ### Somatic Variant Filtering
 
-High-confidence somatic variants were identified following the filtering strategy described by Kim et al. (2025). Specifically, variants were required to: (1) pass all standard Mutect2 filters (PASS), (2) be biallelic, (3) have a tumor read depth of ≥15, (4) have ≥5 reads supporting the alternate allele in the tumor sample, and (5) have zero alternate allele reads in the matched normal sample. Analysis was restricted to canonical chromosomes (chr1–22, X, Y).
+High-confidence somatic variants were identified following the filtering strategy described by Kim et al. (2025). Specifically, variants were required to: (1) pass all standard Mutect2 filters (PASS), (2) be biallelic, (3) have a tumor read depth of ≥15, (4) have ≥5 reads supporting the alternate allele in the tumor sample, and (5) have zero alternate allele reads in the matched normal sample. Analysis was restricted to canonical chromosomes (chr1–22, X, Y). **The biallelic requirement (criterion 2) was relaxed only at the three intended on-target loci (TMEM63B/OCaR2, TPCN1/TPC1, TPCN2/TPC2) so that multiallelic (compound-biallelic) on-target knockout edits were retained for visualization. Variant burdens were additionally normalized to the callable genome (per callable gigabase), defined per clone as positions with ≥15× coverage in both the clone and the matched wild-type sample (mosdepth).**
 
 ### Variant Annotation
 
@@ -30,7 +30,7 @@ Filtered somatic variants were annotated using the Ensembl Variant Effect Predic
 
 ### Cas-OFFinder Prediction
 
-Potential off-target sites for each guide RNA were predicted using Cas-OFFinder (Bae et al., 2014) with the following parameters: up to 3 mismatches, up to 1 DNA bulge, and no RNA bulges, using the SpCas9 NGG PAM. Predictions were generated for guide g1 (OCaR2/TMEM63B: 5'-CATAGTCCCAGGCCACCTTC-3', chr6) and guide g3 (TPC2/TPCN2: 5'-AACCCTGCAAGATAGACGGG-3', chr11), yielding 262 and 158 predicted sites, respectively (420 total, 212 merged genomic windows).
+Potential off-target sites for each guide RNA were predicted using Cas-OFFinder (Bae et al., 2014) with the following parameters: up to 3 mismatches, up to 1 DNA bulge, and no RNA bulges, using the SpCas9 NGG PAM. Predictions were generated for guide g1 (OCaR2/TMEM63B: 5'-CATAGTCCCAGGCCACCTTC-3', chr6)**,** guide g3 (TPC2/TPCN2: 5'-AACCCTGCAAGATAGACGGG-3', chr11)**, and guide g2 (TPC1/TPCN1: 5'-CGCTCACATAGATGCCAAGC-3', chr12), yielding 262, 158, and 89 predicted sites, respectively. For each clone, predicted-site overlap was assessed using only the guides that clone received: g1 for the OCaR2 single-knockout clones, g1+g3 for the OCaR2/TPC2 double-knockout clone (420 sites, 212 merged windows), and g1+g2+g3 for the OCaR2/TPC1/TPC2 triple-knockout clone (509 sites, 266 merged windows). Directly overlapping or book-ended predicted sites were merged using bedtools merge (default distance = 0 bp).**
 
 ### Tiered Variant Classification
 
@@ -43,13 +43,9 @@ Observed somatic variants were classified into four tiers based on their spatial
 
 ## Sensitivity Analyses
 
-### RNA Bulge Sensitivity
-
-To assess the impact of RNA bulge predictions on variant classification, Cas-OFFinder was also run including up to 1 RNA bulge, which expanded the predicted site set from 420 to 1,493 sites. Tier classification was repeated against this expanded set. No changes in Tier 1 or Tier 2 variant counts were observed for either clone, confirming that RNA bulge sites did not harbor additional off-target editing events.
-
 ### Orthogonal Guide Homology Check
 
-As a prediction-free validation, all HIGH-impact somatic variants (29 in O2-ko, 37 in O2T2-dko) were tested for sequence homology to each guide RNA. For each variant, ±25 bp of flanking genomic sequence was extracted from the GRCh38 reference using samtools faidx, and a 20-mer sliding window was compared to both forward and reverse complement of each guide sequence. The minimum number of mismatches to any guide was recorded. All HIGH-impact variants outside on-target loci showed ≥8 mismatches to the nearest guide, far exceeding the established range of Cas9-mediated editing (typically ≤5 mismatches), providing independent evidence that these variants are not guide-directed off-targets.
+As a prediction-free validation, all HIGH-impact somatic variants **across the edited clones** were tested for sequence homology to the guide RNAs. For each variant, ±25 bp of flanking genomic sequence was extracted from the GRCh38 reference using samtools faidx, and a 20-mer sliding window was compared to both forward and reverse complement of each guide sequence. **Each clone's variants were tested only against the guide(s) that clone received (g1 for OCaR2 single-knockout clones; g1+g3 for the double-knockout clone; g1+g2+g3 for the triple-knockout clone).** The minimum number of mismatches to any **such** guide was recorded. All HIGH-impact variants outside on-target loci showed **≥7** mismatches to the nearest guide, far exceeding the established range of Cas9-mediated editing (typically ≤5 mismatches), providing independent evidence that these variants are not guide-directed off-targets.
 
 ## Statistical Analysis
 

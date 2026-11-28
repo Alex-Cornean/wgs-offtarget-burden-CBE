@@ -30,7 +30,8 @@ option_list <- list(
   make_option(c("--out"), type = "character", help = "Output PDF path"),
   make_option(c("--width"), type = "numeric", default = 10, help = "PDF width in inches (default: 10)"),
   make_option(c("--height"), type = "numeric", default = 10, help = "PDF height in inches (default: 10)"),
-  make_option(c("--on-targets"), type = "character", default = NULL, help = "On-target sites BED (chr, start, end, guide, mismatches, strand)")
+  make_option(c("--on-targets"), type = "character", default = NULL, help = "On-target sites BED (chr, start, end, guide, mismatches, strand)"),
+  make_option(c("--guides"), type = "character", default = NULL, help = "Comma-separated guide IDs to show (e.g. g1,g2,g3); overrides pair-based filtering")
 )
 
 opt_parser <- OptionParser(option_list = option_list)
@@ -63,7 +64,7 @@ predicted <- read.table(opt$predicted, header = FALSE, sep = "\t", stringsAsFact
 predicted <- predicted[predicted$chr %in% canonical, ]
 
 # Map guide IDs to display names
-guide_labels <- c(g1 = "O2-3", g3 = "T2-1")
+guide_labels <- c(g1 = "O2-3", g2 = "TPC1", g3 = "T2-1")
 if ("guide" %in% colnames(predicted)) {
   predicted$guide_label <- ifelse(predicted$guide %in% names(guide_labels),
                                   guide_labels[predicted$guide], predicted$guide)
@@ -71,10 +72,12 @@ if ("guide" %in% colnames(predicted)) {
   predicted$guide <- "unknown"
   predicted$guide_label <- "unknown"
 }
-# Filter predicted sites by guide based on pair name
-# O2-ko only has g1 (OCaR2 guide); O2T2-dko has both g1 + g3
-pair_guides <- if (grepl("O2.?ko", opt$pair, ignore.case = TRUE) &&
-                   !grepl("O2T2", opt$pair, ignore.case = TRUE)) {
+# Filter predicted sites by guide. --guides overrides the pair-based default.
+# O2-sKO_1 only has g1 (OCaR2 guide); O2T2-dKO has both g1 + g3.
+pair_guides <- if (!is.null(opt$guides)) {
+  trimws(strsplit(opt$guides, ",")[[1]])
+} else if (grepl("O2.?ko", opt$pair, ignore.case = TRUE) &&
+           !grepl("O2T2", opt$pair, ignore.case = TRUE)) {
   c("g1")
 } else {
   c("g1", "g3")
@@ -181,8 +184,8 @@ if (!is.null(on_targets) && nrow(on_targets) > 0) {
 # Track 2: Predicted off-target windows (outer track), colored by guide
 if (nrow(predicted) > 0) {
   # Guide color palette
-  guide_colors <- c("O2-3" = "darkorange", "T2-1" = "mediumpurple3")
-  guide_borders <- c("O2-3" = "darkorange3", "T2-1" = "purple4")
+  guide_colors <- c("O2-3" = "darkorange", "TPC1" = "seagreen3", "T2-1" = "mediumpurple3")
+  guide_borders <- c("O2-3" = "darkorange3", "TPC1" = "seagreen4", "T2-1" = "purple4")
 
   pred_df <- data.frame(chr = predicted$chr, start = predicted$start, end = predicted$end, value = 1)
   pred_cols <- ifelse(predicted$guide_label %in% names(guide_colors),
@@ -213,31 +216,27 @@ if (nrow(predicted) > 0) {
 obs_t12 <- observed[observed$tier %in% c(1, 2), ]
 cat(sprintf("  Plotting Tier 1+2 variants: %d\n", nrow(obs_t12)))
 
-if (nrow(obs_t12) > 0) {
-  # Tier-based colors and sizes
-  tier_colors <- c("1" = "red2", "2" = "darkorange")
-  tier_cex    <- c("1" = 1.8, "2" = 1.4)
-
-  # Sort: Tier 2 first, then Tier 1 on top
-  obs_t12_sorted <- obs_t12[order(obs_t12$tier, decreasing = TRUE), ]
-
-  # Create an empty track, then add points manually per sector
-  circos.track(
-    ylim = c(0, 1),
-    track.height = 0.06,
-    bg.col = "white",
-    bg.border = "grey80",
-    panel.fun = function(x, y) {
-      chr <- CELL_META$sector.index
-      sub <- obs_t12_sorted[obs_t12_sorted$chr == chr, ]
-      if (nrow(sub) > 0) {
-        circos.points(sub$pos, rep(0.5, nrow(sub)), pch = 16,
-                      cex = tier_cex[as.character(sub$tier)],
-                      col = tier_colors[as.character(sub$tier)])
-      }
+# Always draw this ring (even when empty, e.g. the unedited deaminase control)
+# so all circos panels share the same ring structure for the figure.
+tier_colors <- c("1" = "red2", "2" = "darkorange")
+tier_cex    <- c("1" = 1.8, "2" = 1.4)
+# Sort: Tier 2 first, then Tier 1 on top
+obs_t12_sorted <- if (nrow(obs_t12) > 0) obs_t12[order(obs_t12$tier, decreasing = TRUE), ] else obs_t12
+circos.track(
+  ylim = c(0, 1),
+  track.height = 0.06,
+  bg.col = "white",
+  bg.border = "grey80",
+  panel.fun = function(x, y) {
+    chr <- CELL_META$sector.index
+    sub <- obs_t12_sorted[obs_t12_sorted$chr == chr, ]
+    if (nrow(sub) > 0) {
+      circos.points(sub$pos, rep(0.5, nrow(sub)), pch = 16,
+                    cex = tier_cex[as.character(sub$tier)],
+                    col = tier_colors[as.character(sub$tier)])
     }
-  )
-}
+  }
+)
 
 # Track 4: CNV segments (inner track)
 if (!is.null(cnv_segments) && nrow(cnv_segments) > 0) {
@@ -302,6 +301,13 @@ legend_pt_bg <- c()
 if ("g1" %in% pair_guides) {
   legend_labels <- c(legend_labels, "Predicted OCaR2 (g1)")
   legend_cols <- c(legend_cols, "darkorange")
+  legend_pch <- c(legend_pch, 15)
+  legend_lty <- c(legend_lty, NA)
+  legend_pt_bg <- c(legend_pt_bg, NA)
+}
+if ("g2" %in% pair_guides) {
+  legend_labels <- c(legend_labels, "Predicted TPC1 (g2)")
+  legend_cols <- c(legend_cols, "seagreen3")
   legend_pch <- c(legend_pch, 15)
   legend_lty <- c(legend_lty, NA)
   legend_pt_bg <- c(legend_pt_bg, NA)

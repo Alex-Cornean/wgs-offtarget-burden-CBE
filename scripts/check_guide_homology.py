@@ -9,8 +9,8 @@ and slides a 20-mer window to find the best match against each guide sequence.
 
 Usage:
     python scripts/check_guide_homology.py \
-        --coding-variants analysis/tables/O2-ko_vs_wt.coding_variants.tsv \
-                          analysis/tables/O2T2-dko_vs_wt.coding_variants.tsv \
+        --coding-variants analysis/tables/O2-sKO_1.coding_variants.tsv \
+                          analysis/tables/O2T2-dKO.coding_variants.tsv \
         --guides g1:CATAGTCCCAGGCCACCTTC g3:AACCCTGCAAGATAGACGGG \
         --reference /path/to/Homo_sapiens.GRCh38.dna.primary_assembly.fa \
         --out analysis/sensitivity/guide_homology_check.tsv

@@ -157,3 +157,9 @@ analysis/sensitivity/safety_variants.tsv
 analysis/zenodo/*.vcf.gz
 analysis/zenodo/*.vcf.gz.tbi
 null/
+
+############################
+# Superseded / data hosted on Zenodo
+############################
+analysis/MANUSCRIPT_EXPORT.*
+analysis/zenodo/*.variants.tsv

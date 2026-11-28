@@ -1,5 +1,5 @@
-Filtering Step	O2-ko	O2T2-dko
-Total somatic variants (Kim-filtered)	9,176	17,586
-CBE signature (C>T / G>A)	8,389 (91.4%)	16,622 (94.5%)
-At predicted OT site (Tier 1+2)	3	6
-HIGH impact at predicted OT site	2	2
+step	O2-sKO_1	O2T2-dKO	O2T1T2-tKO	DeamCtrl
+Total somatic variants	9176	17586	1430	1025
+CBE signature (C>T / G>A)	8389	16622	276	218
+At predicted OT site (Tier 1+2)	3	6	1	0
+HIGH impact at predicted OT site	2	2	1	0

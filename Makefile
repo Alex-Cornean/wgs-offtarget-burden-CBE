@@ -52,10 +52,13 @@ QC_CODING := $(ANALYSIS_TABLES)/$(PAIR).coding_variants.tsv
 ON_TARGET_BED := $(ANALYSIS_CIRCOS)/on_target.bed
 PREDICTED_3MM := $(ANALYSIS_CIRCOS)/predict_off_3mm.bed
 PREDICTED_3MM_UNMERGED := $(ANALYSIS_CIRCOS)/predict_off_3mm_unmerged.bed
+PREDICTED_3MM_TRIPLE := $(ANALYSIS_CIRCOS)/predict_off_3mm_triple.bed
+PREDICTED_3MM_TRIPLE_UNMERGED := $(ANALYSIS_CIRCOS)/predict_off_3mm_triple_unmerged.bed
 CLASSIFIED_TSV := $(ANALYSIS_CIRCOS)/$(PAIR).classified_variants.tsv
 
-# Cas-OFFinder raw files (only g1/O2 and g3/T2 guides)
+# Cas-OFFinder raw files (g1=OCaR2, g2=TPC1, g3=TPC2)
 CASOFFINDER_G1 := $(RESOURCES)/casoffinder/OCaR2-W76X_casoffinder_3mm_1DNA_1RNA.txt
+CASOFFINDER_G2 := $(RESOURCES)/casoffinder/TPC1-e3-SD_casoffinder_3mm_1DNA_1RNA.txt
 CASOFFINDER_G3 := $(RESOURCES)/casoffinder/TPC2-e5-SA_casoffinder_3mm_1DNA_1RNA.txt
 
 # Editing window (evoBE4max: C3-10)
@@ -63,7 +66,7 @@ EDITING_WINDOW ?= 3,10
 
 # Phony targets
 .PHONY: all help clean clean-work stage3 annotate tables burden tracks plot qc classify zenodo-vcf
-.PHONY: tracks-obs tracks-overlap tracks-sv tracks-cnv tracks-predicted
+.PHONY: tracks-obs tracks-overlap tracks-sv tracks-cnv tracks-predicted tracks-predicted-triple
 
 # Default target
 all: stage3 annotate tables burden tracks-predicted tracks classify plot qc
@@ -89,6 +92,7 @@ help:
 	@echo "  plot            - Generate Kim-style circular plot"
 	@echo "  qc              - Generate QC summary + coding variants table"
 	@echo "  zenodo-vcf      - Prepare Kim-filtered, normal-stripped VCFs for Zenodo"
+	@echo "  tracks-predicted-triple - Predicted sites for g1+g2+g3 (triple KO pair)"
 	@echo "  clean           - Remove analysis outputs (keep pipeline results)"
 	@echo "  clean-work      - Remove Nextflow work directory"
 	@echo ""
@@ -270,6 +274,34 @@ $(PREDICTED_3MM): $(CASOFFINDER_G1) $(CASOFFINDER_G3)
 	  | bedtools sort | bedtools merge -c 4 -o distinct > $@
 	@echo "    Created: $@ ($$(wc -l < $@ | tr -d ' ') merged windows from $$(wc -l < $(PREDICTED_3MM_UNMERGED) | tr -d ' ') sites)"
 
+# Predicted Off-Target Sites — g1 + g2 + g3 (triple KO pair only)
+# Usage: make PAIR=<tripleKO_pair> tracks-predicted-triple tracks classify plot qc \
+#             PREDICTED_3MM=$(PREDICTED_3MM_TRIPLE) PREDICTED_3MM_UNMERGED=$(PREDICTED_3MM_TRIPLE_UNMERGED)
+
+tracks-predicted-triple: $(PREDICTED_3MM_TRIPLE)
+
+$(PREDICTED_3MM_TRIPLE): $(CASOFFINDER_G1) $(CASOFFINDER_G2) $(CASOFFINDER_G3)
+	@echo "==> Generating predicted off-target sites — g1+g2+g3 (<=3MM, no RNA bulge)"
+	@mkdir -p $(ANALYSIS_CIRCOS) analysis/casoffinder_bed
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G1) --out analysis/casoffinder_bed/g1.3mm.bed \
+	  --label g1 --max-mismatches 3 --bulge-types X,DNA --canonical-only
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G2) --out analysis/casoffinder_bed/g2.3mm.bed \
+	  --label g2 --max-mismatches 3 --bulge-types X,DNA --canonical-only
+	python scripts/casoffinder_to_bed.py \
+	  --in $(CASOFFINDER_G3) --out analysis/casoffinder_bed/g3.3mm.bed \
+	  --label g3 --max-mismatches 3 --bulge-types X,DNA --canonical-only
+	cat analysis/casoffinder_bed/g1.3mm.bed \
+	    analysis/casoffinder_bed/g2.3mm.bed \
+	    analysis/casoffinder_bed/g3.3mm.bed \
+	  | bedtools sort > $(PREDICTED_3MM_TRIPLE_UNMERGED)
+	cat analysis/casoffinder_bed/g1.3mm.bed \
+	    analysis/casoffinder_bed/g2.3mm.bed \
+	    analysis/casoffinder_bed/g3.3mm.bed \
+	  | bedtools sort | bedtools merge -c 4 -o distinct > $@
+	@echo "    Created: $@ ($$(wc -l < $@ | tr -d ' ') merged windows from $$(wc -l < $(PREDICTED_3MM_TRIPLE_UNMERGED) | tr -d ' ') sites)"
+
 # ------------------------------------------------------------------------------
 # Variant Classification (Tiered CBE Attribution)
 # ------------------------------------------------------------------------------
@@ -388,20 +420,20 @@ sensitivity-4mm:
 	cat $(SENSITIVITY_DIR)/casoffinder_bed/g1.4mm.bed $(SENSITIVITY_DIR)/casoffinder_bed/g3.4mm.bed \
 	  | bedtools sort | bedtools merge -c 4 -o distinct > $(SENSITIVITY_DIR)/predict_off_4mm.bed
 	python scripts/classify_variants.py \
-	  --obs-variants $(ANALYSIS_CIRCOS)/O2-ko_vs_wt.obs_variants.tsv \
+	  --obs-variants $(ANALYSIS_CIRCOS)/O2-sKO_1.obs_variants.tsv \
 	  --predicted-unmerged $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed \
-	  --editing-window $(EDITING_WINDOW) --pair O2-ko_vs_wt \
-	  --out $(SENSITIVITY_DIR)/O2-ko_vs_wt.classified_4mm.tsv
+	  --editing-window $(EDITING_WINDOW) --pair O2-sKO_1 \
+	  --out $(SENSITIVITY_DIR)/O2-sKO_1.classified_4mm.tsv
 	python scripts/classify_variants.py \
-	  --obs-variants $(ANALYSIS_CIRCOS)/O2T2-dko_vs_wt.obs_variants.tsv \
+	  --obs-variants $(ANALYSIS_CIRCOS)/O2T2-dKO.obs_variants.tsv \
 	  --predicted-unmerged $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed \
-	  --editing-window $(EDITING_WINDOW) --pair O2T2-dko_vs_wt \
-	  --out $(SENSITIVITY_DIR)/O2T2-dko_vs_wt.classified_4mm.tsv
+	  --editing-window $(EDITING_WINDOW) --pair O2T2-dKO \
+	  --out $(SENSITIVITY_DIR)/O2T2-dKO.classified_4mm.tsv
 	python scripts/compare_sensitivity.py \
-	  --classified-3mm $(ANALYSIS_CIRCOS)/O2-ko_vs_wt.classified_variants.tsv \
-	                   $(ANALYSIS_CIRCOS)/O2T2-dko_vs_wt.classified_variants.tsv \
-	  --classified-4mm $(SENSITIVITY_DIR)/O2-ko_vs_wt.classified_4mm.tsv \
-	                   $(SENSITIVITY_DIR)/O2T2-dko_vs_wt.classified_4mm.tsv \
+	  --classified-3mm $(ANALYSIS_CIRCOS)/O2-sKO_1.classified_variants.tsv \
+	                   $(ANALYSIS_CIRCOS)/O2T2-dKO.classified_variants.tsv \
+	  --classified-4mm $(SENSITIVITY_DIR)/O2-sKO_1.classified_4mm.tsv \
+	                   $(SENSITIVITY_DIR)/O2T2-dKO.classified_4mm.tsv \
 	  --predicted-3mm $(ANALYSIS_CIRCOS)/predict_off_3mm_unmerged.bed \
 	  --predicted-4mm $(SENSITIVITY_DIR)/predict_off_4mm_unmerged.bed \
 	  --out $(SENSITIVITY_DIR)/sensitivity_comparison.tsv
@@ -411,8 +443,8 @@ homology-check:
 	@echo "==> Running orthogonal guide homology check on HIGH-impact variants"
 	@mkdir -p $(SENSITIVITY_DIR)
 	python scripts/check_guide_homology.py \
-	  --coding-variants $(ANALYSIS_TABLES)/O2-ko_vs_wt.coding_variants.tsv \
-	                    $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.coding_variants.tsv \
+	  --coding-variants $(ANALYSIS_TABLES)/O2-sKO_1.coding_variants.tsv \
+	                    $(ANALYSIS_TABLES)/O2T2-dKO.coding_variants.tsv \
 	  --guides g1:CATAGTCCCAGGCCACCTTC g3:AACCCTGCAAGATAGACGGG \
 	  --reference $(REFERENCE_FASTA) \
 	  --out $(SENSITIVITY_DIR)/guide_homology_check.tsv
@@ -421,10 +453,10 @@ homology-check:
 safety-table: homology-check
 	@echo "==> Building consolidated safety variant table"
 	python scripts/build_safety_table.py \
-	  --coding-variants $(ANALYSIS_TABLES)/O2-ko_vs_wt.coding_variants.tsv \
-	                    $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.coding_variants.tsv \
-	  --depth-tables $(ANALYSIS_TABLES)/O2-ko_vs_wt.classified_with_depth.tsv \
-	                 $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.classified_with_depth.tsv \
+	  --coding-variants $(ANALYSIS_TABLES)/O2-sKO_1.coding_variants.tsv \
+	                    $(ANALYSIS_TABLES)/O2T2-dKO.coding_variants.tsv \
+	  --depth-tables $(ANALYSIS_TABLES)/O2-sKO_1.classified_with_depth.tsv \
+	                 $(ANALYSIS_TABLES)/O2T2-dKO.classified_with_depth.tsv \
 	  --homology $(SENSITIVITY_DIR)/guide_homology_check.tsv \
 	  --out $(SENSITIVITY_DIR)/safety_variants.tsv
 	@echo "    Safety table complete"
@@ -439,19 +471,19 @@ plot-homology:
 plot-spectrum-r:
 	@echo "==> Generating mutation spectrum (R version)"
 	Rscript scripts/plot_mutation_spectrum.R \
-	  --classified $(ANALYSIS_CIRCOS)/O2-ko_vs_wt.classified_variants.tsv \
-	               $(ANALYSIS_CIRCOS)/O2T2-dko_vs_wt.classified_variants.tsv \
-	  --trinuc-summary $(ANALYSIS_TABLES)/O2-ko_vs_wt.trinuc_context_summary.tsv \
-	                   $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.trinuc_context_summary.tsv \
-	  --labels "O2-ko" "O2T2-dko" \
+	  --classified $(ANALYSIS_CIRCOS)/O2-sKO_1.classified_variants.tsv \
+	               $(ANALYSIS_CIRCOS)/O2T2-dKO.classified_variants.tsv \
+	  --trinuc-summary $(ANALYSIS_TABLES)/O2-sKO_1.trinuc_context_summary.tsv \
+	                   $(ANALYSIS_TABLES)/O2T2-dKO.trinuc_context_summary.tsv \
+	  --labels "O2-sKO_1" "O2T2-dKO" \
 	  --outdir $(ANALYSIS_FIGURES)
 	@echo "    Mutation spectrum (R) complete"
 
 plot-panels:
 	@echo "==> Generating manuscript panels"
 	Rscript scripts/plot_manuscript_panels.R \
-	  --depth-o2 $(ANALYSIS_TABLES)/O2-ko_vs_wt.classified_with_depth.tsv \
-	  --depth-o2t2 $(ANALYSIS_TABLES)/O2T2-dko_vs_wt.classified_with_depth.tsv \
+	  --depth-o2 $(ANALYSIS_TABLES)/O2-sKO_1.classified_with_depth.tsv \
+	  --depth-o2t2 $(ANALYSIS_TABLES)/O2T2-dKO.classified_with_depth.tsv \
 	  --odds-ratio $(ANALYSIS_TABLES)/odds_ratio_summary.tsv \
 	  --outdir $(ANALYSIS_FIGURES)
 	@echo "    Manuscript panels complete"

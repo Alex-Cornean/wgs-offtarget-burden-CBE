@@ -13,10 +13,10 @@ Outputs:
 
 Usage:
     python scripts/trinucleotide_context.py \
-        --classified analysis/circos/O2-ko_vs_wt.classified_variants.tsv \
+        --classified analysis/circos/O2-sKO_1.classified_variants.tsv \
         --fasta /path/to/GRCh38.fa \
-        --pair O2-ko_vs_wt \
-        --out analysis/tables/O2-ko_vs_wt.trinuc_context.tsv
+        --pair O2-sKO_1 \
+        --out analysis/tables/O2-sKO_1.trinuc_context.tsv
 """
 
 import argparse

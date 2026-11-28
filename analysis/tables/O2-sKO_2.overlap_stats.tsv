@@ -1,0 +1,2 @@
+pair	n_total_observed	n_overlap_predicted	n_overlap_cbe_like	n_cbe_total	frac_overlap_all	frac_overlap_cbe	n_predicted_sites	n_predicted_with_hit_approx
+O2-sKO_2	18798	1	0	18033	0.0001	0.0	266	1

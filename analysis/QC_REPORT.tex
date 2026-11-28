@@ -1,0 +1,806 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{\vspace{-2.5em}}
+
+\begin{document}
+
+\section{QC Report: CBE Off-Target Burden
+Analysis}\label{qc-report-cbe-off-target-burden-analysis}
+
+\textbf{Date:} 2026-03-21 \textbf{Pipeline:} nf-core/sarek v3.7.1
+(Mutect2 + Manta + CNVKit) \textbf{Annotation:} VEP v115 + ClinVar +
+COSMIC v103 \textbf{Reference:} GRCh38 / hg38 \textbf{Base editor:}
+evoBE4max (editing window C3-10) \textbf{Filtering:} Kim et al.~2025
+(biallelic, tumor DP\textgreater=15, alt reads\textgreater=5, normal
+alt==0, PASS)
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{1. Experimental Design}\label{experimental-design}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Item & Details \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Control & 240702-hiPSC-wt (wild-type iPSC) \\
+Clone 1 & O2-ko (OCaR2 knockout, single guide) \\
+Clone 2 & O2T2-dko (OCaR2 + TPC2 double knockout, two guides) \\
+\end{longtable}
+}
+
+\subsubsection{Guides}\label{guides}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1111}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1905}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1905}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2381}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2698}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Guide
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Target Gene
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Chromosome
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+gRNA Sequence
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+On-target Locus
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+g1 / O2-3 & OCaR2/TMEM63B & chr6 & CATAGTCCCAGGCCACCTTC &
+chr6:44,135,019-44,135,042 \\
+g3 / T2-1 & TPC2/TPCN2 & chr11 & AACCCTGCAAGATAGACGGG &
+chr11:69,057,535-69,057,558 \\
+\end{longtable}
+}
+
+\subsubsection{Predicted Off-Target Sites
+(Cas-OFFinder)}\label{predicted-off-target-sites-cas-offinder}
+
+\begin{itemize}
+\tightlist
+\item
+  Search: \textless=3 mismatches, DNA bulge \textless=1, \textbf{no RNA
+  bulge}
+\item
+  g1/O2: 262 sites (2 at 0MM, 1 at 1MM, 17 at 2MM, 242 at 3MM)
+\item
+  g3/T2: 158 sites (1 at 0MM, 5 at 1MM, 14 at 2MM, 138 at 3MM)
+\item
+  \textbf{Total: 420 sites (212 merged windows)}
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{2. Variant Summary}\label{variant-summary}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2051}}
+  >{\centering\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3590}}
+  >{\centering\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4359}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Metric
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+O2-ko vs.~WT
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+O2T2-dko vs.~WT
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Total somatic SNVs & 9,027 & 17,417 \\
+Total somatic indels & 149 & 169 \\
+\textbf{CBE signature (C\textgreater T / G\textgreater A)} &
+\textbf{8,389 (92.9\%)} & \textbf{16,622 (95.4\%)} \\
+\end{longtable}
+}
+
+The high CBE signature fraction (\textgreater90\%) confirms that the
+majority of observed de novo variants are consistent with cytosine base
+editor activity.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{3. Tiered Variant
+Classification}\label{tiered-variant-classification}
+
+Variants are classified into tiers based on their likelihood of being
+CBE-induced off-target edits:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1765}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3235}}
+  >{\centering\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2059}}
+  >{\centering\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2941}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tier
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Definition
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+O2-ko
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+O2T2-dko
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Tier 1} & C\textgreater T/G\textgreater A at predicted OT site,
+within editing window (C3-10) & \textbf{1} & \textbf{1} \\
+\textbf{Tier 2} & Variant at predicted OT site, outside editing window &
+\textbf{2} & \textbf{5} \\
+\textbf{Tier 3} & C\textgreater T/G\textgreater A not at predicted site
+(background somatic) & 8,388 & 16,621 \\
+\textbf{Tier 4} & Non-CBE substitution (background) & 785 & 959 \\
+\end{longtable}
+}
+
+\subsubsection{Tier 1 Variants (Highest Confidence CBE
+Off-Targets)}\label{tier-1-variants-highest-confidence-cbe-off-targets}
+
+\textbf{O2-ko:}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lllccl@{}}
+\toprule\noalign{}
+Position & Ref\textgreater Alt & Guide & Mismatches & Protospacer Pos &
+Note \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr17:29,607,330 & G\textgreater A & g1 & 3 & 9 & Off-target SNV \\
+\end{longtable}
+}
+
+\textbf{O2T2-dko:}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lllccl@{}}
+\toprule\noalign{}
+Position & Ref\textgreater Alt & Guide & Mismatches & Protospacer Pos &
+Note \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr11:69,057,574 & G\textgreater A & g3 & 0 & 8 & \textbf{On-target
+locus} (T2/TPC2) \\
+\end{longtable}
+}
+
+\subsubsection{Tier 2 Variants (At Predicted
+Sites)}\label{tier-2-variants-at-predicted-sites}
+
+\textbf{O2-ko:}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1639}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1475}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1148}}
+  >{\centering\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1967}}
+  >{\centering\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2787}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0984}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ref\textgreater Alt
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Guide
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Mismatches
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Protospacer Pos
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Note
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr6:44,135,057 & GGG\textgreater AAA & g1 & 0 & 9 & \textbf{On-target
+locus} (O2/OCaR2) \\
+chr6:44,135,058 & GG\textgreater AA & g1 & 0 & 8 & \textbf{On-target
+locus} (O2/OCaR2) \\
+\end{longtable}
+}
+
+\textbf{O2T2-dko:}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lllccl@{}}
+\toprule\noalign{}
+Position & Ref\textgreater Alt & Guide & Mismatches & Protospacer Pos &
+Note \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr6:44,135,057 & GGG\textgreater AAA & g1 & 0 & 9 & \textbf{On-target}
+(O2/OCaR2) \\
+chr11:69,057,577 & GG\textgreater AA & g3 & 0 & 5 & \textbf{On-target}
+(T2/TPC2) \\
+chr1:159,654,207 & CCC\textgreater TTT & g3 & 3 & 3 & Off-target
+indel \\
+chr15:64,141,583 & GG\textgreater AA & g3 & 3 & 8 & Off-target indel \\
+chr15:64,141,587 & GG\textgreater AA & g3 & 3 & 4 & Off-target indel \\
+\end{longtable}
+}
+
+\textbf{Interpretation:} Most Tier 1+2 variants are at the
+\textbf{on-target loci} (expected editing). Only 1 genuine off-target
+SNV per clone was detected at a predicted site. The O2T2-dko line has 3
+additional off-target indels at 3MM predicted sites.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{4. Functional Impact (PASS
+Variants)}\label{functional-impact-pass-variants}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lcc@{}}
+\toprule\noalign{}
+Consequence & O2-ko & O2T2-dko \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Missense & 167 & 184 \\
+Stop gained & 12 & 10 \\
+Frameshift & 7 & 4 \\
+Splice site (donor/acceptor) & 11 & 23 \\
+\textbf{HIGH impact total} & \textbf{29} & \textbf{37} \\
+MODERATE impact total & 177 & 189 \\
+\textbf{ClinVar pathogenic} & \textbf{2} & \textbf{0} \\
+\end{longtable}
+}
+
+\subsubsection{ClinVar Pathogenic Hits (O2-ko
+only)}\label{clinvar-pathogenic-hits-o2-ko-only}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1724}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1034}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2069}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1552}}
+  >{\centering\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1897}}
+  >{\centering\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1724}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Gene
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Consequence
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+ClinVar
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+CBE-like?
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Clone AF
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr9:130,489,332 & ASS1 & splice\_acceptor & Likely\_pathogenic & Yes
+(G\textgreater A) & 0.50 \\
+chr9:133,432,654 & ADAMTS13 & missense & Conflicting & Yes
+(G\textgreater A) & 0.08 \\
+\end{longtable}
+}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{ASS1 splice acceptor (AF=0.50)}: Heterozygous hit in
+  argininosuccinate synthase. This is a CBE-signature variant
+  (G\textgreater A) but is \textbf{NOT at a predicted off-target site}
+  (Tier 3). Likely a stochastic CBE-induced mutation rather than a
+  guide-directed off-target.
+\item
+  \textbf{ADAMTS13 missense (AF=0.08)}: Low VAF, likely subclonal or
+  artifact. Conflicting ClinVar classifications.
+\end{itemize}
+
+\subsubsection{Tier 1+2 Coding Impact}\label{tier-12-coding-impact}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lcc@{}}
+\toprule\noalign{}
+Metric & O2-ko & O2T2-dko \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Tier 1 coding (HIGH/MODERATE) & 0 & 0 \\
+Tier 2 coding (HIGH/MODERATE) & 2 & 2 \\
+\end{longtable}
+}
+
+The Tier 2 coding variants are at on-target sites (TMEM63B at the
+O2/OCaR2 locus), which is the intended editing effect.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{5. Mutation Spectrum \& Trinucleotide
+Context}\label{mutation-spectrum-trinucleotide-context}
+
+\subsubsection{5a. Mutation Spectrum
+(6-class)}\label{a.-mutation-spectrum-6-class}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}ccc@{}}
+\toprule\noalign{}
+Substitution & O2-ko & O2T2-dko \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+C\textgreater A & 234 (2.6\%) & 274 (1.6\%) \\
+C\textgreater G & 98 (1.1\%) & 178 (1.0\%) \\
+\textbf{C\textgreater T} & \textbf{8,389 (92.9\%)} & \textbf{16,622
+(95.4\%)} \\
+T\textgreater A & 65 (0.7\%) & 78 (0.4\%) \\
+T\textgreater C & 184 (2.0\%) & 184 (1.1\%) \\
+T\textgreater G & 57 (0.6\%) & 81 (0.5\%) \\
+\end{longtable}
+}
+
+The mutation spectrum is overwhelmingly dominated by C\textgreater T
+transitions (pyrimidine-normalized), confirming cytosine base editor
+activity.
+
+\subsubsection{5b. C-to-T Odds Ratio}\label{b.-c-to-t-odds-ratio}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lccc@{}}
+\toprule\noalign{}
+Clone & C\textgreater T fraction & Odds Ratio (95\% CI) & Fold
+Enrichment \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{O2-ko} & 92.9\% & \textbf{65.7} (59.6-72.5) & 5.6x \\
+\textbf{O2T2-dko} & 95.4\% & \textbf{104.5} (96.4-113.4) & 5.7x \\
+\end{longtable}
+}
+
+Odds ratios were computed relative to the null model (equal probability
+for each of 6 substitution classes, \textasciitilde16.7\% each). The
+massive enrichment (66-105x) is consistent with active cytosine
+deamination by evoBE4max.
+
+\subsubsection{5c. Trinucleotide Context
+(5'-N{[}C\textgreater T{]}N-3')}\label{c.-trinucleotide-context-5-nctn-3}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}cccc@{}}
+\toprule\noalign{}
+Context & O2-ko & O2T2-dko & Motif \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{TCT\textgreater TTT} & 24.9\% & 25.2\% & TC \\
+\textbf{CCT\textgreater CTT} & 17.3\% & 17.9\% & CC \\
+\textbf{TCA\textgreater TTA} & 15.0\% & 14.7\% & TC \\
+\textbf{TCC\textgreater TTC} & 14.6\% & 14.4\% & TC+CC \\
+\textbf{CCA\textgreater CTA} & 13.4\% & 13.3\% & CC \\
+\textbf{CCC\textgreater CTC} & 10.0\% & 10.3\% & CC \\
+GCT\textgreater GTT & 1.0\% & 0.9\% & GC \\
+GCA\textgreater GTA & 0.8\% & 0.9\% & GC \\
+Other & \textless2\% & \textless2\% & --- \\
+\end{longtable}
+}
+
+\textbf{Key observations:} - \textbf{TC dinucleotide (APOBEC-like)}:
+\textasciitilde40\% of C\textgreater T SNVs --- expected for the
+rAPOBEC1-based deaminase in evoBE4max - \textbf{5'-CC motif}:
+\textasciitilde41-42\% --- strong CBE-specific enrichment - \textbf{GC
+context}: \textless3\% --- depleted, consistent with known APOBEC1
+sequence preferences - Profiles are nearly identical between clones,
+confirming a consistent editor signature independent of guide identity
+
+\subsubsection{5d. Variant Overlap Between Clones
+(Venn)}\label{d.-variant-overlap-between-clones-venn}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lc@{}}
+\toprule\noalign{}
+Metric & Count \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+O2-ko unique & 9,103 \\
+O2T2-dko unique & 17,513 \\
+\textbf{Shared} & \textbf{73 (0.3\%)} \\
+Shared at predicted OT site & 1 (on-target chr6:44,135,057) \\
+\end{longtable}
+}
+
+The extremely low overlap (0.3\%) confirms that off-target edits are
+\textbf{stochastic} (random genomic C\textgreater T events from the CBE
+deaminase) rather than \textbf{guide-directed}. The single shared
+variant at a predicted site is at the on-target OCaR2 locus, which is
+expected.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{6. Read Depth at Tier 1+2
+Variants}\label{read-depth-at-tier-12-variants}
+
+\subsubsection{O2-ko}\label{o2-ko}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1316}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1184}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0789}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1316}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2632}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1316}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1447}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ref\textgreater Alt
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tier
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tumor DP
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tumor AD (ref,alt)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tumor AF
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Normal DP
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr17:29,607,330 & G\textgreater A & 1 & 31 & 17,14 & 0.483 & 31 \\
+chr6:44,135,057 & GGG\textgreater AAA & 2 & 49 & 23,26 & 0.551 & 43 \\
+chr6:44,135,058 & GG\textgreater AA & 2 & 50 & 0,50 & 0.973 & 42 \\
+\end{longtable}
+}
+
+\subsubsection{O2T2-dko}\label{o2t2-dko}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1316}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1184}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0789}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1316}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2632}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1316}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1447}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ref\textgreater Alt
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tier
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tumor DP
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tumor AD (ref,alt)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Tumor AF
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+Normal DP
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+chr11:69,057,574 & G\textgreater A & 1 & 35 & 18,17 & 0.500 & 44 \\
+chr6:44,135,057 & GGG\textgreater AAA & 2 & 29 & 0,29 & 0.959 & 43 \\
+chr11:69,057,577 & GG\textgreater AA & 2 & 35 & 0,35 & 0.964 & 42 \\
+chr1:159,654,207 & CCC\textgreater TTT & 2 & 17 & 12,5 & 0.429 & 36 \\
+chr15:64,141,583 & GG\textgreater AA & 2 & 30 & 15,15 & 0.481 & 28 \\
+chr15:64,141,587 & GG\textgreater AA & 2 & 30 & 15,15 & 0.481 & 28 \\
+\end{longtable}
+}
+
+All Tier 1+2 variants are well-supported by sequencing depth (DP
+\textgreater= 17) and show heterozygous (AF \textasciitilde0.5) or
+near-homozygous (AF \textgreater0.95) allele fractions. On-target sites
+show high AF (\textgreater0.95), consistent with efficient editing.
+Off-target variants are heterozygous (\textasciitilde0.5), consistent
+with single-allele editing events.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{7. Go / No-Go Assessment}\label{go-no-go-assessment}
+
+\subsubsection{Decision Matrix}\label{decision-matrix}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1765}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3235}}
+  >{\centering\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2059}}
+  >{\centering\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2941}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Gate
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Criterion
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+O2-ko
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+O2T2-dko
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & Tier-1 coding variant at predicted OT & PASS & PASS \\
+2 & Nonsynonymous/splice at high-confidence OT (\textless=2MM) & PASS &
+PASS \\
+3 & Large SV at predicted OT site & PASS & PASS \\
+4 & ClinVar pathogenic variants & CAUTION (2) & PASS \\
+5 & On-target fidelity (edits at intended locus) & CONFIRMED &
+CONFIRMED \\
+6 & Total de novo burden in expected range & See below & See below \\
+\end{longtable}
+}
+
+\subsubsection{De Novo Burden Context}\label{de-novo-burden-context}
+
+Published estimates for iPSC culture-associated mutations:
+\textasciitilde50-200 SNVs per clone (Kim et al.~2025; Kwon et
+al.~2017). Our observed counts (9K-17K) are substantially higher, but
+this is expected because:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{evoBE4max is a cytosine base editor} --- it actively
+  deaminates cytosines genome-wide at low rates, producing the
+  characteristic C\textgreater T/G\textgreater A background (Tier 3)
+\item
+  \textbf{The CBE signature fraction (\textgreater90\%) confirms} this
+  is editor-mediated, not culture artifact
+\item
+  \textbf{Only 1-6 variants overlap predicted off-target sites} out of
+  420 predicted windows
+\item
+  \textbf{Zero Tier-1 coding variants} at predicted off-target sites
+\item
+  \textbf{C\textgreater T odds ratio is 66-105x} over the null model,
+  confirming active CBE deamination
+\item
+  \textbf{Clone overlap is \textless0.3\%}, confirming stochastic rather
+  than guide-directed background
+\end{enumerate}
+
+\subsubsection{Overall Decision}\label{overall-decision}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3571}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3929}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Clone
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Decision
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Rationale
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{O2-ko} & \textbf{CONDITIONAL GO} & No Tier-1 coding off-targets.
+2 ClinVar hits are Tier-3 (not at predicted sites). ASS1 splice variant
+(AF=0.50) warrants manual review but is not guide-directed. \\
+\textbf{O2T2-dko} & \textbf{CONDITIONAL GO} & No Tier-1 coding
+off-targets. No ClinVar pathogenic hits. 3 off-target indels at 3MM
+sites (chr1, chr15) are non-coding. \\
+\end{longtable}
+}
+
+\textbf{Conditions for final GO:} - Manual review of ASS1 splice variant
+in O2-ko (functional consequence for intended experiments) - Confirm
+on-target editing is correct allele at OCaR2 (O2-ko) and OCaR2+TPC2
+(O2T2-dko) - If ASS1 function is critical for downstream assays,
+consider using an alternative clone
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{8. Files Generated}\label{files-generated}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3158}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6842}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+File
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Description
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{analysis/tables/\textless{}PAIR\textgreater{}.qc\_summary.tsv} &
+One-row QC summary with all metrics \\
+\texttt{analysis/tables/\textless{}PAIR\textgreater{}.coding\_variants.tsv}
+& HIGH/MODERATE impact coding variants for manual review \\
+\texttt{analysis/tables/\textless{}PAIR\textgreater{}.classified\_with\_depth.tsv}
+& All classified variants with read depth (DP, AD, AF) \\
+\texttt{analysis/tables/\textless{}PAIR\textgreater{}.trinuc\_context.tsv}
+& Per-variant trinucleotide context \\
+\texttt{analysis/tables/\textless{}PAIR\textgreater{}.trinuc\_context\_summary.tsv}
+& Trinucleotide context counts (16 NCC motifs) \\
+\texttt{analysis/tables/odds\_ratio\_summary.tsv} & C\textgreater T odds
+ratio for all clones \\
+\texttt{analysis/circos/\textless{}PAIR\textgreater{}.classified\_variants.tsv}
+& All variants with tier classification \\
+\texttt{analysis/figures/\textless{}PAIR\textgreater{}.circos.pdf} &
+Kim-style circular plot with tier coloring \\
+\texttt{analysis/figures/mutation\_spectrum.pdf} & Mutation spectrum +
+trinucleotide context figure \\
+\texttt{analysis/circos/predict\_off\_3mm.bed} & Predicted off-target
+sites (\textless=3MM, no RNA bulge) \\
+\texttt{analysis/circos/on\_target.bed} & On-target sites for all
+guides \\
+\texttt{analysis/igv/tier1\_tier2\_variants.bed} & Tier 1+2 variants for
+IGV visualization \\
+\texttt{analysis/igv/regions\_of\_interest.bed} & Key loci for IGV
+review \\
+\texttt{analysis/igv/igv\_loci.txt} & Coordinates for IGV navigation \\
+\end{longtable}
+}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{9. Methods Summary}\label{methods-summary}
+
+\textbf{Variant calling:} Somatic variant calling with GATK Mutect2
+(tumor/normal mode), structural variants with Manta, copy number with
+CNVKit, via nf-core/sarek v3.7.1.
+
+\textbf{Filtering (Kim et al.~2025):} PASS filter, biallelic only, tumor
+depth \textgreater=15, tumor alt reads \textgreater=5, normal alt reads
+== 0.
+
+\textbf{Off-target prediction:} Cas-OFFinder with \textless=3 mismatches
+and \textless=1 DNA bulge (RNA bulges excluded). Guides:
+CATAGTCCCAGGCCACCTTC (OCaR2) and AACCCTGCAAGATAGACGGG (TPC2).
+
+\textbf{Tiered classification:} Observed variants classified by overlap
+with predicted off-target windows and position within evoBE4max editing
+window (C3-10). Tier 1 = CBE off-target in editing window; Tier 2 = at
+predicted site outside window; Tier 3 = CBE-like background; Tier 4 =
+non-CBE background.
+
+\textbf{Annotation:} Ensembl VEP v115 with ClinVar and COSMIC v103
+custom annotations. Functional impact assessed by VEP consequence and
+IMPACT fields.
+
+\textbf{Trinucleotide context:} For each C\textgreater T/G\textgreater A
+SNV, the 5' and 3' flanking bases were extracted from the GRCh38
+reference genome. G\textgreater A variants were reverse-complemented to
+report on the C\textgreater T strand. Counts were computed across 16
+possible NCC trinucleotide contexts.
+
+\textbf{C-to-T odds ratio:} Enrichment of C\textgreater T mutations
+computed relative to a null model of equal probability for each of 6
+pyrimidine-normalized substitution classes (1/6 = 16.7\% each). 95\% CI
+computed using the log method.
+
+\textbf{Variant overlap:} Shared variants between clones identified by
+exact position match (chr:pos:ref:alt). Low overlap confirms stochastic
+background mutagenesis.
+
+\textbf{Go/no-go gates:} Based on (1) coding variants at predicted
+off-target sites, (2) ClinVar pathogenic hits, (3) large SVs at
+predicted sites, (4) on-target fidelity, (5) total de novo burden
+context, (6) C\textgreater T enrichment analysis.
+
+\end{document}

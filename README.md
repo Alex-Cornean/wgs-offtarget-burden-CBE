@@ -23,15 +23,29 @@ This repository provides a wrapper around [nf-core/sarek](https://nf-co.re/sarek
 - Visually validate Tier 1+2 variants using **IGV-Web** for read-level confirmation
 
 ### Cell Lines
-- **O2-ko** (OCaR2 knockout) vs. wild-type
-- **O2T2-dko** (OCaR2/TPC2 double knockout) vs. wild-type
+
+Five edited hiPSC clones, each called against the matched parental wild-type line:
+
+| Clone | Genotype | Editor | Guides |
+|-------|----------|--------|--------|
+| **DeamCtrl** | transfection-matched deaminase control (wild-type at OCaR2) | evoBE4max | g1 |
+| **O2-sKO_1** | OCaR2 single knockout, clone 1 | evoBE4max | g1 |
+| **O2-sKO_2** | OCaR2 single knockout, clone 2 | evoBE4max | g1 |
+| **O2T2-dKO** | OCaR2/TPC2 double knockout | evoBE4max | g1 + g3 |
+| **O2T1T2-tKO** | OCaR2/TPC1/TPC2 triple knockout | CBE-T1.46 | g1 + g2 + g3 |
+
+Cohort-level summary: [`analysis/tables/cohort_qc_summary.md`](analysis/tables/cohort_qc_summary.md)
 
 ### Guides
-| Guide | Target | On-target site |
-|-------|--------|----------------|
-| g1 (O2-3) | OCaR2/TMEM63B | chr6:44,135,019-44,135,042 |
-| g2 (TPC1) | TPC1/TPCN1 | chr12:113,216,464-113,303,585 |
-| g3 (T2-1) | TPC2/TPCN2 | chr11:69,057,535-69,057,558 |
+| Guide | Target | On-target site | Predicted off-target sites (≤3 MM) |
+|-------|--------|----------------|------|
+| g1 (O2-3) | OCaR2/TMEM63B | chr6:44,135,019-44,135,042 | 262 |
+| g2 (T1-1) | TPC1/TPCN1 | chr12:113,266,340-113,266,360 | 89 |
+| g3 (T2-1) | TPC2/TPCN2 | chr11:69,057,535-69,057,558 | 158 |
+
+Each clone was assessed only against the guide(s) it received: 262 sites for the
+single-knockout clones and the control, 420 (212 merged windows) for the double
+knockout, and 509 (266 merged windows) for the triple knockout.
 
 ---
 

@@ -1,0 +1,5 @@
+sample,stage,min_depth,callable_bases,total_bases,callable_fraction,source
+DeamCtrl,recal,15,2683623780,3088269832,0.8689732199540523,results_extended/reports/mosdepth/DeamCtrl/DeamCtrl.recal.mosdepth.global.dist.txt
+O2T1T2-tKO,recal,15,2534488414,3088269832,0.8206823081772733,results_extended/reports/mosdepth/O2T1T2-tKO/O2T1T2-tKO.recal.mosdepth.global.dist.txt
+O2-sKO_2,recal,15,2731313301,3088269832,0.8844153683394852,results_extended/reports/mosdepth/O2-sKO_2/O2-sKO_2.recal.mosdepth.global.dist.txt
+wt,recal,15,2770285357,3088269832,0.8970347501034035,results_extended/reports/mosdepth/wt/wt.recal.mosdepth.global.dist.txt

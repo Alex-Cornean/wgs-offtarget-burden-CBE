@@ -1,0 +1,11 @@
+clone_a	clone_b	shared_variants	pct_of_smaller
+DeamCtrl	O2-sKO 1	44	4.293
+DeamCtrl	O2-sKO 2	83	8.098
+DeamCtrl	O2T2-dKO	47	4.585
+DeamCtrl	O2T1T2-tKO	82	8.0
+O2-sKO 1	O2-sKO 2	51	0.556
+O2-sKO 1	O2T2-dKO	73	0.796
+O2-sKO 1	O2T1T2-tKO	42	2.935
+O2-sKO 2	O2T2-dKO	41	0.233
+O2-sKO 2	O2T1T2-tKO	71	4.962
+O2T2-dKO	O2T1T2-tKO	38	2.655

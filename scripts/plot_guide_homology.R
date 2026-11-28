@@ -14,6 +14,8 @@ suppressPackageStartupMessages({
   library(ggplot2)
   library(dplyr)
   library(ggrepel)
+  library(egg)
+  library(grid)
 })
 
 # ── Custom theme (consistent with plot_manuscript_panels.R) ──────────────────
@@ -88,7 +90,7 @@ p <- ggplot(hom, aes(x = min_mismatches, y = 0, color = clone)) +
   ) +
   # Scales
   scale_color_manual(
-    values = c("O2-ko" = "#D1D3D4", "O2T2-dko" = "#59595C"),
+    values = c("O2-sKO_1" = "#D1D3D4", "O2T2-dKO" = "#59595C"),
     name = "Clone"
   ) +
   scale_shape_manual(
